@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ArrowDown, ArrowLeft, ArrowRight, AudioLines, BookOpen, Check, ChevronRight,
-  CirclePlay, Clock3, Hand, HeartHandshake, Lightbulb, LoaderCircle, LockKeyhole,
+  CirclePlay, Clock3, Eye, EyeOff, Gauge, Hand, HeartHandshake, Home, Lightbulb, LoaderCircle, LockKeyhole,
   MessageCircle, Mic, Play, Sparkles, Target, Volume2, VolumeX,
   WandSparkles
 } from "lucide-react";
@@ -32,7 +32,10 @@ function say(message: string, enabled: boolean) {
 export default function HomePage() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [fullName, setFullName] = useState("");
-  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [authMode, setAuthMode] = useState<"signup" | "login">("signup");
   const [pace, setPace] = useState<"Relaxed" | "Fast-Track">("Relaxed");
   const [voiceOn, setVoiceOn] = useState(true);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -101,13 +104,35 @@ export default function HomePage() {
       const response = await fetch("/api/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "create", fullName, username, pace })
+        body: JSON.stringify({ mode: "signup", fullName, email, password, pace })
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not create your learner profile.");
+      setPassword("");
       await enterClassroom(data.user as UserProfile, "USER_SIGNED_UP");
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Could not create your profile.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "login", email, password })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Invalid email or password.");
+      setPassword("");
+      await enterClassroom(data.user as UserProfile);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Invalid email or password.");
     } finally {
       setBusy(false);
     }
@@ -120,11 +145,11 @@ export default function HomePage() {
       const response = await fetch("/api/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "create", fullName: "Jordan Lee", username: "demo@signmentor.app", pace: "Relaxed" })
+        body: JSON.stringify({ mode: "demo" })
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not launch the demo.");
-      await enterClassroom(data.user as UserProfile, "USER_SIGNED_UP");
+      await enterClassroom(data.user as UserProfile);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Could not launch the demo.");
     } finally {
@@ -138,7 +163,7 @@ export default function HomePage() {
       const response = await fetch("/api/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "update", username: nextProfile.username, masteredSigns: nextProfile.masteredSigns, customLessons: nextProfile.customLessons, pace: nextProfile.pace })
+        body: JSON.stringify({ mode: "update", email: nextProfile.email, masteredSigns: nextProfile.masteredSigns, customLessons: nextProfile.customLessons, pace: nextProfile.pace })
       });
       if (!response.ok) throw new Error("Progress could not be saved.");
     } catch (requestError) {
@@ -266,7 +291,7 @@ export default function HomePage() {
           <form onSubmit={(event) => void buildCustomLesson(event)} className="mb-7 rounded-[22px] border-2 border-sky-200 bg-white p-3 shadow-soft sm:flex sm:items-center sm:gap-3 sm:p-3.5">
             <div className="flex flex-1 items-center gap-3 px-2">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sky-100 text-sky-600"><WandSparkles size={20}/></span>
-              <input value={customInput} onChange={(event) => setCustomInput(event.target.value)} placeholder="Type any phrase or real-world scenario you want to learn…" className="h-11 w-full border-0 bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400" aria-label="Custom sign-language lesson prompt"/>
+              <input id="custom-lesson-prompt" value={customInput} onChange={(event) => setCustomInput(event.target.value)} placeholder="Type any phrase or real-world scenario you want to learn…" className="h-11 w-full border-0 bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400" aria-label="Custom sign-language lesson prompt"/>
             </div>
             <button disabled={busy || !customInput.trim()} className="mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-5 text-sm font-extrabold text-white shadow-sm transition hover:bg-sky-600 disabled:cursor-not-allowed disabled:opacity-50 sm:mt-0 sm:w-auto">
               {busy ? <LoaderCircle size={16} className="animate-spin"/> : <Sparkles size={16}/>} Create lesson
@@ -278,10 +303,26 @@ export default function HomePage() {
             {starterPrompts.map((prompt) => <button key={prompt} type="button" onClick={() => void buildCustomLesson(undefined, prompt)} className="rounded-full border border-sky-100 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-sky-300 hover:bg-sky-50">{prompt}</button>)}
           </div>
 
-          {(error || feedback) && <div role={error ? "alert" : "status"} className={`mb-5 rounded-xl px-4 py-3 text-sm font-semibold ${error ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>{error || feedback}</div>}
+          <div className="grid items-start gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
+            <aside className="rounded-[22px] border border-sky-100 bg-white p-3 shadow-sm lg:sticky lg:top-24">
+              <p className="mb-2 px-3 pt-2 text-[10px] font-extrabold uppercase tracking-[.16em] text-slate-400">Learning studio</p>
+              <nav aria-label="Classroom sidebar" className="grid gap-1 sm:grid-cols-2 lg:grid-cols-1">
+                <button type="button" onClick={() => { setMode("core"); setActiveIndex(0); }} aria-current={mode === "core" ? "page" : undefined} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-extrabold transition ${mode === "core" ? "bg-sky-50 text-sky-700" : "text-slate-600 hover:bg-slate-50"}`}><BookOpen size={16}/> Core introductions</button>
+                <button type="button" onClick={() => { if (customCards.length) setMode("custom"); else document.getElementById("custom-lesson-prompt")?.focus(); }} aria-current={mode === "custom" ? "page" : undefined} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-extrabold transition ${mode === "custom" ? "bg-sky-50 text-sky-700" : "text-slate-600 hover:bg-slate-50"}`}><WandSparkles size={16}/> Custom AI lesson</button>
+                <a href="#your-path" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-extrabold text-slate-600 no-underline transition hover:bg-slate-50 hover:text-sky-700"><Gauge size={16}/> My progress</a>
+                <a href="#coach" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-extrabold text-slate-600 no-underline transition hover:bg-slate-50 hover:text-sky-700"><Lightbulb size={16}/> Coach tips</a>
+                <button type="button" onClick={switchUser} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-extrabold text-slate-600 transition hover:bg-slate-50 hover:text-sky-700"><Home size={16}/> Back to landing</button>
+              </nav>
+              <div className="mt-4 rounded-xl bg-sky-50 p-3">
+                <div className="mb-2 flex items-center justify-between text-[10px] font-extrabold text-slate-500"><span>CORE MASTERY</span><span>{masteredCount}/8</span></div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-sky-100"><div className="h-full rounded-full bg-sky-500 transition-all" style={{ width: `${masteredCount / 8 * 100}%` }}/></div>
+              </div>
+            </aside>
 
-          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(300px,.8fr)]">
-            <section>
+            <div className="min-w-0">
+              {(error || feedback) && <div role={error ? "alert" : "status"} className={`mb-5 rounded-xl px-4 py-3 text-sm font-semibold ${error ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>{error || feedback}</div>}
+              <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(280px,.8fr)]">
+            <section id="sign-studio">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex rounded-xl bg-slate-100 p-1">
                   <button type="button" onClick={() => { setMode("core"); setActiveIndex(0); }} className={`rounded-lg px-3.5 py-2 text-xs font-extrabold transition ${mode === "core" ? "bg-white text-sky-700 shadow-sm" : "text-slate-500"}`}>Core Introductions (8)</button>
@@ -300,7 +341,7 @@ export default function HomePage() {
             </section>
 
             <aside className="space-y-4">
-              <section className="rounded-[24px] border border-sky-100 bg-white p-5 shadow-sm">
+              <section id="your-path" className="rounded-[24px] border border-sky-100 bg-white p-5 shadow-sm">
                 <div className="mb-4 flex items-center justify-between">
                   <div><p className="mb-1 text-[11px] font-extrabold uppercase tracking-widest text-sky-600">Your path</p><h2 className="m-0 text-lg font-black text-slate-900">Core introductions</h2></div>
                   <BookOpen size={20} className="text-sky-500"/>
@@ -317,7 +358,7 @@ export default function HomePage() {
                 </div>
               </section>
 
-              <section className="rounded-[24px] border border-sky-100 bg-gradient-to-br from-sky-50 to-white p-5">
+              <section id="coach" className="rounded-[24px] border border-sky-100 bg-gradient-to-br from-sky-50 to-white p-5">
                 <div className="mb-3 flex items-center gap-2 text-sky-700"><AudioLines size={17}/><span className="text-xs font-extrabold uppercase tracking-widest">Proactive coach</span></div>
                 <p className="mb-2 text-sm font-bold leading-relaxed text-slate-800">{agentReply?.spokenMessage ?? `I’m here with you, ${firstName}. Take your time noticing the shape and flow of each sign.`}</p>
                 <p className="mb-0 text-xs leading-relaxed text-slate-600">{agentReply?.visualTip ?? activeSign.memoryTip}</p>
@@ -331,6 +372,8 @@ export default function HomePage() {
                 </div>
               </section>
             </aside>
+          </div>
+            </div>
           </div>
         </div>
         {quizSign && <InteractiveDrillModal sign={quizSign} choices={[quizSign.phrase, ...lessonCards.filter((lesson) => lesson.id !== quizSign.id).slice(0, 3).map((lesson) => lesson.phrase)]} onAnswer={(answer) => void answerQuiz(answer)} onClose={() => setQuizSign(null)}/>}
@@ -376,12 +419,6 @@ export default function HomePage() {
           </div>
 
           <div className="relative mx-auto w-full max-w-[540px]">
-            <div className="absolute -left-7 top-14 z-10 hidden rounded-2xl border border-sky-100 bg-white p-3 shadow-soft sm:block">
-              <div className="flex items-center gap-2"><span className="grid h-8 w-8 place-items-center rounded-xl bg-emerald-50 text-emerald-600"><Check size={16}/></span><div><p className="m-0 text-[11px] font-bold text-slate-500">Practice streak</p><p className="m-0 text-sm font-black text-slate-800">You&apos;re on a roll!</p></div></div>
-            </div>
-            <div className="absolute -right-4 bottom-12 z-10 hidden max-w-[190px] rounded-2xl border border-sky-100 bg-white p-3 shadow-soft sm:block">
-              <p className="mb-1 flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-widest text-sky-600"><Sparkles size={12}/> Coach tip</p><p className="m-0 text-xs font-semibold leading-relaxed text-slate-700">Your eyebrows help show the question — they’re part of the sign!</p>
-            </div>
             <div className="rounded-[30px] border border-sky-100 bg-white p-3 shadow-[0_30px_90px_-45px_rgba(2,132,199,.38)] sm:p-4">
               <div className="mb-3 flex items-center justify-between px-1">
                 <div className="flex items-center gap-2"><BrandMark compact/><div><p className="m-0 text-xs font-extrabold text-slate-800">Sign studio</p><p className="m-0 text-[10px] font-semibold text-slate-400">Lesson 01 · Greetings</p></div></div>
@@ -464,19 +501,24 @@ export default function HomePage() {
             <a href="#top" className="mt-7 inline-flex items-center gap-2 text-xs font-bold text-white/80 no-underline hover:text-white"><ArrowDown size={14}/> Back to top</a>
           </div>
           <div className="rounded-[28px] bg-white p-6 shadow-2xl sm:p-8">
-            <div className="mb-6 flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-sky-100 text-sky-600"><Mic size={20}/></span><div><h3 className="m-0 text-xl font-black text-slate-900">Start learning free</h3><p className="mb-0 mt-1 text-xs text-slate-500">Make a profile — your lesson starts immediately.</p></div></div>
-            <form onSubmit={(event) => void submitSignup(event)} className="space-y-4">
-              <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-700">Full name</span><input required value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="e.g. Alex Rivera" className="h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:ring-4 focus:ring-sky-100"/></label>
-              <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-700">Username or email</span><input required value={username} onChange={(event) => setUsername(event.target.value)} placeholder="you@example.com" className="h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:ring-4 focus:ring-sky-100"/></label>
-              <fieldset><legend className="mb-2 text-xs font-bold text-slate-700">Choose your learning pace</legend><div className="grid grid-cols-2 gap-2">
-                {(["Relaxed", "Fast-Track"] as const).map((option) => <button type="button" key={option} onClick={() => setPace(option)} className={`rounded-xl border px-3 py-2.5 text-xs font-extrabold transition ${pace === option ? "border-sky-400 bg-sky-50 text-sky-700 ring-2 ring-sky-100" : "border-slate-200 text-slate-500 hover:border-sky-200"}`}>{option === "Relaxed" ? "☁ " : "⚡ "}{option}</button>)}
-              </div></fieldset>
+            <div className="mb-5 flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-sky-100 text-sky-600"><Mic size={20}/></span><div><h3 className="m-0 text-xl font-black text-slate-900">{authMode === "signup" ? "Start learning free" : "Welcome back"}</h3><p className="mb-0 mt-1 text-xs text-slate-500">{authMode === "signup" ? "Create your account and start your first lesson." : "Sign in to pick up where you left off."}</p></div></div>
+            <div className="mb-5 grid grid-cols-2 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Account access">
+              <button type="button" role="tab" aria-selected={authMode === "signup"} onClick={() => { setAuthMode("signup"); setError(""); }} className={`rounded-lg px-3 py-2.5 text-xs font-extrabold transition ${authMode === "signup" ? "bg-white text-sky-700 shadow-sm" : "text-slate-500"}`}>Create Account</button>
+              <button type="button" role="tab" aria-selected={authMode === "login"} onClick={() => { setAuthMode("login"); setError(""); }} className={`rounded-lg px-3 py-2.5 text-xs font-extrabold transition ${authMode === "login" ? "bg-white text-sky-700 shadow-sm" : "text-slate-500"}`}>Sign In</button>
+            </div>
+            <form onSubmit={(event) => void (authMode === "signup" ? submitSignup(event) : submitLogin(event))} className="space-y-4">
+              {authMode === "signup" && <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-700">Full Name</span><input required autoComplete="name" value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="e.g. Alex Rivera" className="h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:ring-4 focus:ring-sky-100"/></label>}
+              <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-700">Email Address</span><input required type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" className="h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:ring-4 focus:ring-sky-100"/></label>
+              <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-700">Password</span><span className="relative block"><input required type={showPassword ? "text" : "password"} minLength={6} autoComplete={authMode === "signup" ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 6 characters" className="h-11 w-full rounded-xl border border-slate-200 px-3.5 pr-12 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:ring-4 focus:ring-sky-100"/><button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-sky-700">{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></span>{authMode === "signup" && <span className={`mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold ${password.length >= 6 ? "text-emerald-600" : "text-slate-400"}`}><Check size={13}/> At least 6 characters</span>}</label>
+              {authMode === "signup" && <fieldset><legend className="mb-2 text-xs font-bold text-slate-700">Learning Pace</legend><div className="grid grid-cols-2 gap-2">
+                {(["Relaxed", "Fast-Track"] as const).map((option) => <button type="button" key={option} onClick={() => setPace(option)} aria-pressed={pace === option} className={`rounded-xl border px-3 py-2.5 text-xs font-extrabold transition ${pace === option ? "border-sky-400 bg-sky-50 text-sky-700 ring-2 ring-sky-100" : "border-slate-200 text-slate-500 hover:border-sky-200"}`}>{option === "Relaxed" ? "☁ " : "⚡ "}{option}</button>)}
+              </div></fieldset>}
               {error && <p role="alert" className="m-0 rounded-lg bg-rose-50 p-2.5 text-xs font-semibold text-rose-700">{error}</p>}
-              <button type="submit" disabled={busy} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-sky-500 text-sm font-extrabold text-white shadow-md shadow-sky-200 transition hover:bg-sky-600 disabled:opacity-50">{busy ? <LoaderCircle size={17} className="animate-spin"/> : null}Start Learning Free <ArrowRight size={16}/></button>
+              <button type="submit" disabled={busy || (authMode === "signup" && password.length < 6)} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-sky-500 text-sm font-extrabold text-white shadow-md shadow-sky-200 transition hover:bg-sky-600 disabled:cursor-not-allowed disabled:opacity-50">{busy ? <LoaderCircle size={17} className="animate-spin"/> : null}{authMode === "signup" ? "Create Account" : "Sign In"} <ArrowRight size={16}/></button>
             </form>
             <div className="my-4 flex items-center gap-3 text-[10px] font-bold uppercase tracking-widest text-slate-300"><span className="h-px flex-1 bg-slate-100"/>OR<span className="h-px flex-1 bg-slate-100"/></div>
-            <button type="button" onClick={() => void quickDemo()} disabled={busy} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-sky-200 bg-white text-xs font-extrabold text-sky-700 transition hover:bg-sky-50 disabled:opacity-50"><CirclePlay size={16}/> Quick Demo Login</button>
-            <p className="mb-0 mt-4 text-center text-[10px] leading-relaxed text-slate-400">By continuing, you’re here to learn. Profile data is stored locally by this demo app.</p>
+            <button type="button" onClick={() => void quickDemo()} disabled={busy} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-sky-200 bg-white text-xs font-extrabold text-sky-700 transition hover:bg-sky-50 disabled:opacity-50"><CirclePlay size={16}/> Launch Instant Demo</button>
+            <p className="mb-0 mt-4 text-center text-[10px] leading-relaxed text-slate-400">Your password is securely hashed before it is stored. Learner progress is saved locally by this demo app.</p>
           </div>
         </div>
       </section>

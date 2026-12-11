@@ -23,11 +23,32 @@ button { cursor: pointer; }
   background-image: linear-gradient(rgba(14,165,233,.055) 1px, transparent 1px), linear-gradient(90deg, rgba(14,165,233,.055) 1px, transparent 1px);
   background-size: 24px 24px;
 }
-.float-soft { animation: float-soft 4s ease-in-out infinite; }
-.hand-wave { transform-origin: 50% 70%; animation: wave 1.8s ease-in-out infinite; }
 .motion-dash { animation: dash 1.4s linear infinite; }
 .pulse-dot { animation: pulse 1.8s ease-in-out infinite; }
-@keyframes float-soft { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
-@keyframes wave { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-9deg); } 65% { transform: rotate(7deg); } }
 @keyframes dash { to { stroke-dashoffset: -24; } }
 @keyframes pulse { 0%,100% { opacity: .45; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.1); } }
+.gesture-hand { transform-box: fill-box; transform-origin: 50% 88%; will-change: transform; }
+.gesture-wave.gesture-primary { animation: signer-wave 1.35s ease-in-out infinite; }
+.gesture-point.gesture-primary { animation: signer-point 1.8s ease-in-out infinite; }
+.gesture-tap_chest.gesture-primary { animation: signer-tap 1.35s ease-in-out infinite; }
+.gesture-tap_chest.gesture-secondary { animation: signer-tap 1.35s ease-in-out infinite reverse; }
+.gesture-circular_motion.gesture-primary { animation: signer-circle 2.2s ease-in-out infinite; }
+.gesture-two_hand_meet.gesture-primary { animation: signer-meet-left 1.8s ease-in-out infinite; }
+.gesture-two_hand_meet.gesture-secondary { animation: signer-meet-right 1.8s ease-in-out infinite; }
+.gesture-chin_forward.gesture-primary { animation: signer-forward 1.8s ease-in-out infinite; }
+.gesture-fingerspell.gesture-primary { animation: signer-spell 1.2s ease-in-out infinite; }
+.sign-motion-trail { filter: drop-shadow(0 0 4px rgba(14,165,233,.42)); animation: trail-flow 1.2s linear infinite; }
+.sign-joint-glow { filter: drop-shadow(0 0 7px rgba(14,165,233,.72)); animation: joint-glow 1.6s ease-in-out infinite; }
+@keyframes signer-wave { 0%,100% { transform: rotate(-6deg) translateY(0); } 35% { transform: rotate(9deg) translateY(-3px); } 70% { transform: rotate(-11deg) translateY(1px); } }
+@keyframes signer-point { 0%,100% { transform: translateX(0) rotate(0); } 50% { transform: translateX(7px) rotate(2deg); } }
+@keyframes signer-tap { 0%,100% { transform: translateY(0) scale(1); } 45% { transform: translateY(-5px) scale(1.015); } 70% { transform: translateY(1px) scale(.99); } }
+@keyframes signer-circle { 0%,100% { transform: rotate(-5deg) translateY(0); } 50% { transform: rotate(7deg) translateY(-3px); } }
+@keyframes signer-meet-left { 0%,100% { transform: translateX(0); } 50% { transform: translateX(7px); } }
+@keyframes signer-meet-right { 0%,100% { transform: translateX(0); } 50% { transform: translateX(-7px); } }
+@keyframes signer-forward { 0%,100% { transform: translateX(0); } 52% { transform: translateX(11px) translateY(-2px); } }
+@keyframes signer-spell { 0%,100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-4px) rotate(1deg); } }
+@keyframes trail-flow { to { stroke-dashoffset: -30; } }
+@keyframes joint-glow { 0%,100% { opacity: .42; } 50% { opacity: .9; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
