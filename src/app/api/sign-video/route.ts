@@ -6,6 +6,7 @@ export const runtime = "nodejs";
 type VideoRequest = {
   gloss: string;
   fingerspellTarget?: string;
+  fingerspellWord?: string;
   isProperName?: boolean;
 };
 
@@ -21,13 +22,14 @@ function readBatchItem(value: unknown): VideoRequest | null {
   return {
     gloss: item.gloss,
     ...(typeof item.fingerspellTarget === "string" ? { fingerspellTarget: item.fingerspellTarget.slice(0, 80) } : {}),
+    ...(typeof item.fingerspellWord === "string" ? { fingerspellWord: item.fingerspellWord.slice(0, 80) } : {}),
     ...(item.isProperName === true ? { isProperName: true } : {})
   };
 }
 
 async function resolve(item: VideoRequest) {
   return resolveGlossMedia(item.gloss, {
-    fingerspellTarget: item.fingerspellTarget,
+    fingerspellTarget: item.fingerspellWord ?? item.fingerspellTarget,
     isProperName: item.isProperName
   });
 }
@@ -40,7 +42,7 @@ export async function GET(request: Request) {
   }
   const media = await resolve({
     gloss,
-    fingerspellTarget: searchParams.get("fingerspellTarget") ?? undefined,
+    fingerspellTarget: searchParams.get("fingerspellWord") ?? searchParams.get("fingerspellTarget") ?? undefined,
     isProperName: searchParams.get("isProperName") === "true"
   });
   return NextResponse.json(media);
