@@ -20,14 +20,18 @@ function deterministicFallback({ systemPrompt, userPrompt, jsonMode }: GenerateO
   if (/Phrase:\s*/i.test(userPrompt) && /custom lesson|create a respectful/i.test(systemPrompt)) {
     const phraseMatch = userPrompt.match(/(?:phrase|scenario|learn):\s*["“]?(.+?)["”]?(?:\n|$)/i);
     const requested = phraseMatch?.[1]?.trim() || "your phrase";
-    const words = requested.split(/\s+/).filter(Boolean);
-    const chunks = words.length > 3
-      ? [words.slice(0, Math.ceil(words.length / 2)).join(" "), words.slice(Math.ceil(words.length / 2)).join(" ")]
-      : [requested, "Practice the complete idea"];
+    const cleanPhrase = requested.replace(/^how do i say\s+/i, "").replace(/[?.!]+$/, "").trim() || requested;
+    const words = cleanPhrase.split(/\s+/).filter(Boolean);
+    const chunkSize = Math.max(1, Math.ceil(words.length / 5));
+    const chunks = Array.from({ length: Math.ceil(words.length / chunkSize) }, (_, index) =>
+      words.slice(index * chunkSize, (index + 1) * chunkSize).join(" ")
+    ).filter(Boolean);
+    if (chunks.length === 1) chunks.push(`Practice ${cleanPhrase}`);
     const cards = chunks.slice(0, 5).map((part, index) => ({
       id: `custom-${index + 1}`,
       phrase: part,
       gloss: part.toUpperCase(),
+      isProperNounOrTechnical: /\b(software|developer|engineer|python|react|javascript|emergency|medical|technical)\b/i.test(part),
       handshape: "Use a relaxed, clear handshape and keep your fingers comfortably formed.",
       location: "Keep the sign in your comfortable signing space in front of your torso.",
       movement: "Move smoothly and deliberately; pause briefly between key ideas.",
