@@ -51,9 +51,14 @@ export default function SignAnimationStage({ sign, showLabel = true, compact = f
   const media = sign.resolvedMedia ?? (loadedMedia?.key === requestKey ? loadedMedia.media : null);
   const isLoading = !sign.resolvedMedia && loadingKey === requestKey;
   const videoActive = media?.type === "video" && media.videoUrl && failedVideoKey !== requestKey;
-  const frames = (media?.type === "fingerspell" ? media.letters : sign.fingerspellFrames)
+  const fallbackToLetters = sign.animationPreset === "fingerspell" && !videoActive;
+  const rawFrames = media?.type === "fingerspell"
+    ? media.letters
+    : sign.fingerspellFrames ?? (fallbackToLetters ? Array.from(sign.fingerspellTarget ?? sign.gloss) : []);
+  const frames = rawFrames
     ?.filter((letter) => /^[A-Z]$/i.test(letter))
     .map((letter) => letter.toUpperCase()) ?? [];
+  const fingerspelling = media?.type === "fingerspell" || fallbackToLetters;
   const steps = signSteps[sign.animationPreset];
 
   useEffect(() => {
@@ -90,12 +95,12 @@ export default function SignAnimationStage({ sign, showLabel = true, compact = f
     setStep(0);
     const timer = window.setInterval(() => {
       setStep((value) => (value + 1) % steps.length);
-      if (media?.type === "fingerspell" && frames.length > 1) {
+      if (fingerspelling && frames.length > 1) {
         setFrame((value) => (value + 1) % frames.length);
       }
     }, slow ? 1750 : 1250);
     return () => window.clearInterval(timer);
-  }, [frames.length, media?.type, replayKey, sign.animationPreset, sign.id, slow, steps.length]);
+  }, [fingerspelling, frames.length, replayKey, sign.animationPreset, sign.id, slow, steps.length]);
 
   useEffect(() => {
     if (videoRef.current) videoRef.current.playbackRate = slow ? 0.5 : 1;
@@ -126,7 +131,7 @@ export default function SignAnimationStage({ sign, showLabel = true, compact = f
             Real Human Signer · Live Stream
           </div>
         )}
-        {!videoActive && media?.type === "fingerspell" && frames.length > 0 && (
+        {!videoActive && fingerspelling && frames.length > 0 && (
           <div className="absolute right-4 top-4 z-10 flex min-h-12 min-w-12 items-center justify-center rounded-2xl bg-sky-500 px-3 text-2xl font-black text-white shadow-lg shadow-sky-200 sm:right-5 sm:top-5" aria-label={`Fingerspelling letter ${frames[frame]}`}>
             {frames[frame]}
           </div>
