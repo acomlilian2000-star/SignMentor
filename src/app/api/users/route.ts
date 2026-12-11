@@ -24,7 +24,7 @@ function verifyPassword(password: string, passwordHash?: string): boolean {
 }
 
 function validEmail(value: unknown): value is string {
-  return typeof value === "string" && emailPattern.test(value.trim());
+  return typeof value === "string" && value.trim().length <= 254 && emailPattern.test(value.trim());
 }
 
 function invalidBody() {
@@ -57,6 +57,9 @@ export async function POST(request: Request) {
     const email = normalizeEmail(body.email);
     if (typeof body.password !== "string" || body.password.length < minimumPasswordLength) {
       return NextResponse.json({ error: "Password must be at least 6 characters long." }, { status: 400 });
+    }
+    if (body.password.length > 1024) {
+      return NextResponse.json({ error: "Password must be no longer than 1024 characters." }, { status: 400 });
     }
 
     if (mode === "signup") {

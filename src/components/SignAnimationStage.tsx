@@ -65,17 +65,19 @@ export default function SignAnimationStage({ sign, showLabel = true, compact = f
         <SignInstructorAvatar sign={sign} letter={frames[frame]} replayKey={replayKey}/>
         {!compact && (
           <>
-            <div className="absolute bottom-4 left-4 flex max-w-[55%] items-center gap-2 rounded-xl border border-sky-100 bg-white/95 px-3 py-2 shadow-sm sm:max-w-none">
-              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-sky-100 text-[10px] font-black text-sky-700">{step + 1}</span>
-              <span className="text-[10px] font-bold leading-tight text-slate-600 sm:text-xs">{steps[step]}</span>
-            </div>
-            <div className="absolute bottom-4 right-4 flex gap-2">
-              <button type="button" onClick={() => setReplayKey((value) => value + 1)} className="flex items-center gap-1.5 rounded-full border border-sky-100 bg-white/95 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm hover:border-sky-300" aria-label="Replay sign">
+            <div className="absolute bottom-3 left-3 right-3 flex items-center gap-2 sm:bottom-4 sm:left-4 sm:right-4">
+              <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-sky-100 bg-white/95 px-2.5 py-2 shadow-sm sm:px-3">
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-sky-100 text-[10px] font-black text-sky-700">{step + 1}</span>
+                <span className="min-w-0 text-[10px] font-bold leading-tight text-slate-600 sm:text-xs">{steps[step]}</span>
+              </div>
+              <div className="flex shrink-0 gap-1.5 sm:gap-2">
+              <button type="button" onClick={() => setReplayKey((value) => value + 1)} className="flex items-center gap-1 rounded-full border border-sky-100 bg-white/95 px-2.5 py-2 text-[10px] font-bold text-slate-700 shadow-sm hover:border-sky-300 sm:gap-1.5 sm:px-3 sm:text-xs" aria-label="Replay sign">
                 <RotateCcw size={14}/> Replay
               </button>
-              <button type="button" onClick={() => setSlow(!slow)} className={`flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold shadow-sm ${slow ? "bg-sky-600 text-white" : "border border-sky-100 bg-white/95 text-slate-700 hover:border-sky-300"}`}>
+              <button type="button" onClick={() => setSlow(!slow)} className={`flex items-center gap-1 rounded-full px-2.5 py-2 text-[10px] font-bold shadow-sm sm:gap-1.5 sm:px-3 sm:text-xs ${slow ? "bg-sky-600 text-white" : "border border-sky-100 bg-white/95 text-slate-700 hover:border-sky-300"}`}>
                 {slow ? <Pause size={14}/> : <Play size={14}/>} {slow ? "0.5x On" : "0.5x"}
               </button>
+              </div>
             </div>
           </>
         )}

@@ -6,6 +6,7 @@ import type { AnimationPreset, SignCard } from "@/data/lessons";
 type FingerShape = {
   extended: [boolean, boolean, boolean, boolean];
   thumb: "open" | "across" | "tucked" | "pinch" | "c";
+  curved?: boolean;
 };
 
 type Props = {
@@ -18,7 +19,7 @@ const openHand: FingerShape = { extended: [true, true, true, true], thumb: "open
 const letterShapes: Record<string, FingerShape> = {
   A: { extended: [false, false, false, false], thumb: "across" },
   B: { ...openHand, thumb: "tucked" },
-  C: { extended: [true, true, true, true], thumb: "c" },
+  C: { extended: [true, true, true, true], thumb: "c", curved: true },
   D: { extended: [true, false, false, false], thumb: "pinch" },
   E: { extended: [false, false, false, false], thumb: "tucked" },
   F: { extended: [false, true, true, true], thumb: "pinch" },
@@ -30,7 +31,7 @@ const letterShapes: Record<string, FingerShape> = {
   L: { extended: [true, false, false, false], thumb: "open" },
   M: { extended: [false, false, false, false], thumb: "tucked" },
   N: { extended: [false, false, false, false], thumb: "tucked" },
-  O: { extended: [false, false, false, false], thumb: "c" },
+  O: { extended: [false, false, false, false], thumb: "c", curved: true },
   P: { extended: [true, true, false, false], thumb: "open" },
   Q: { extended: [true, false, false, false], thumb: "open" },
   R: { extended: [true, true, false, false], thumb: "tucked" },
@@ -87,7 +88,7 @@ const arms: Record<AnimationPreset, { left: string; right: string }> = {
 
 function handShape(preset: AnimationPreset, signId: string, letter?: string): FingerShape {
   if (preset === "fingerspell") return letterShapes[letter?.toUpperCase() ?? "A"] ?? openHand;
-  if (signId === "how-are-you") return { extended: [true, true, true, true], thumb: "c" };
+  if (signId === "how-are-you") return { extended: [true, true, true, true], thumb: "c", curved: true };
   if (preset === "point") return { extended: [true, false, false, false], thumb: "across" };
   if (preset === "tap_chest") return { extended: [true, true, false, false], thumb: "across" };
   if (preset === "two_hand_meet") return { extended: [true, true, false, false], thumb: "open" };
@@ -119,8 +120,10 @@ function HandIllustration({ pose, side, identity }: { pose: FingerShape; side: "
         const extended = pose.extended[index];
         const length = fingerLength[index];
         const tip = extended ? 68 - length : 48 + (index % 2) * 2;
-        const path = extended
-          ? `M${x} 68 C${x - 3} 60 ${x - 2} 52 ${x - 2} 44 L${x - 2} ${tip + 9} Q${x + 5} ${tip} ${x + 12} ${tip + 8} L${x + 15} 53 C${x + 16} 59 ${x + 17} 64 ${x + 18} 69Z`
+        const path = pose.curved
+          ? `M${x} 68 C${x - 3} 58 ${x - 1} 49 ${x + 1} 39 Q${x + 4} 31 ${x + 10} 36 Q${x + 17} 42 ${x + 16} 52 L${x + 18} 68Z`
+          : extended
+            ? `M${x} 68 C${x - 3} 60 ${x - 2} 52 ${x - 2} 44 L${x - 2} ${tip + 9} Q${x + 5} ${tip} ${x + 12} ${tip + 8} L${x + 15} 53 C${x + 16} 59 ${x + 17} 64 ${x + 18} 69Z`
           : `M${x} 68 C${x - 3} 62 ${x - 2} 55 ${x} 49 Q${x + 3} ${tip - 9} ${x + 9} ${tip - 3} Q${x + 17} ${tip + 2} ${x + 16} 56 L${x + 18} 68Z`;
         return (
           <g key={x}>
