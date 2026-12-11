@@ -47,16 +47,20 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  let body: { glosses?: unknown };
+  let body: unknown;
   try {
-    body = await request.json() as typeof body;
+    body = await request.json();
   } catch {
     return NextResponse.json({ error: "Request body must be valid JSON." }, { status: 400 });
   }
-  if (!Array.isArray(body.glosses) || body.glosses.length < 1 || body.glosses.length > 40) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ error: "Request body must be a JSON object." }, { status: 400 });
+  }
+  const glosses = (body as { glosses?: unknown }).glosses;
+  if (!Array.isArray(glosses) || glosses.length < 1 || glosses.length > 40) {
     return NextResponse.json({ error: "Provide between 1 and 40 glosses to resolve." }, { status: 400 });
   }
-  const requests = body.glosses.map(readBatchItem);
+  const requests = glosses.map(readBatchItem);
   if (requests.some((item) => item === null)) {
     return NextResponse.json({ error: "Every gloss must be a non-empty string of at most 120 characters." }, { status: 400 });
   }

@@ -43,6 +43,7 @@ export default function SignAnimationStage({ sign, showLabel = true, compact = f
   const [replayKey, setReplayKey] = useState(0);
   const [frame, setFrame] = useState(0);
   const [step, setStep] = useState(0);
+  const [inspectedFrame, setInspectedFrame] = useState<number | null>(null);
   const [loadedMedia, setLoadedMedia] = useState<{ key: string; media: ResolvedMedia } | null>(null);
   const [loadingKey, setLoadingKey] = useState("");
   const [failedVideoKey, setFailedVideoKey] = useState("");
@@ -93,14 +94,18 @@ export default function SignAnimationStage({ sign, showLabel = true, compact = f
   useEffect(() => {
     setFrame(0);
     setStep(0);
+    setInspectedFrame(null);
+  }, [replayKey, sign.gloss, sign.id]);
+
+  useEffect(() => {
     const timer = window.setInterval(() => {
       setStep((value) => (value + 1) % steps.length);
-      if (fingerspelling && frames.length > 1) {
+      if (fingerspelling && frames.length > 1 && inspectedFrame === null) {
         setFrame((value) => (value + 1) % frames.length);
       }
     }, slow ? 1750 : 1250);
     return () => window.clearInterval(timer);
-  }, [fingerspelling, frames.length, replayKey, sign.animationPreset, sign.id, slow, steps.length]);
+  }, [fingerspelling, frames.length, inspectedFrame, sign.animationPreset, sign.id, slow, steps.length]);
 
   useEffect(() => {
     if (videoRef.current) videoRef.current.playbackRate = slow ? 0.5 : 1;
@@ -183,6 +188,31 @@ export default function SignAnimationStage({ sign, showLabel = true, compact = f
         )}
         {compact && <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-sky-100 bg-white/95 px-3 py-1.5 text-[10px] font-bold text-sky-700 shadow-sm"><Sparkles size={12}/> Live sign preview</span>}
       </div>
+      {!compact && !isLoading && fingerspelling && frames.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-sky-50 px-4 py-3" aria-label="Inspect fingerspelling letters">
+          <span className="mr-1 text-[10px] font-extrabold uppercase tracking-wide text-slate-400">Letters</span>
+          {frames.map((letter, index) => (
+            <button
+              key={`${letter}-${index}`}
+              type="button"
+              onClick={() => {
+                setFrame(index);
+                setInspectedFrame(index);
+              }}
+              aria-label={`Inspect letter ${letter}, ${index + 1} of ${frames.length}`}
+              aria-pressed={frame === index && inspectedFrame !== null}
+              className={`grid h-8 min-w-8 place-items-center rounded-lg px-2 text-xs font-extrabold transition ${frame === index && inspectedFrame !== null ? "bg-sky-500 text-white" : "bg-sky-50 text-sky-700 hover:bg-sky-100"}`}
+            >
+              {letter}
+            </button>
+          ))}
+          {inspectedFrame !== null && (
+            <button type="button" onClick={() => setInspectedFrame(null)} className="ml-auto rounded-lg px-2 py-1 text-[10px] font-bold text-sky-700 hover:bg-sky-50">
+              Resume sequence
+            </button>
+          )}
+        </div>
+      )}
       {showBreakdown && (
         <div className="grid gap-3 p-4 sm:grid-cols-2">
           {breakdown.map((item) => (

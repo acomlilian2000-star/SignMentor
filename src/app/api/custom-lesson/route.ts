@@ -33,19 +33,23 @@ function toSignCard(value: unknown, index: number): SignCard | null {
 }
 
 export async function POST(request: Request) {
-  let body: { prompt?: unknown; userName?: unknown };
+  let body: unknown;
   try {
-    body = await request.json() as typeof body;
+    body = await request.json();
   } catch {
     return NextResponse.json({ error: "Request body must be valid JSON." }, { status: 400 });
   }
-  const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ error: "Request body must be a JSON object." }, { status: 400 });
+  }
+  const requestBody = body as { prompt?: unknown; userName?: unknown };
+  const prompt = typeof requestBody.prompt === "string" ? requestBody.prompt.trim() : "";
   if (!prompt) return NextResponse.json({ error: "Enter a phrase or scenario to build a lesson." }, { status: 400 });
   if (prompt.length > 500) return NextResponse.json({ error: "Keep your prompt to 500 characters or fewer." }, { status: 400 });
 
   const result = await generateAgentResponse({
     systemPrompt: "Create a respectful, beginner-friendly sign-language study aid. Return a JSON object with a cards array of 2 to 5 sequential ASL gloss cards. Prefer one concise gloss token per card so each can be looked up independently. Each card needs phrase, gloss, isProperNounOrTechnical (boolean), handshape, location, movement, facialExpression, memoryTip, and animationPreset (wave, point, tap_chest, circular_motion, two_hand_meet, chin_forward, or fingerspell). Include isProperName and fingerspellTarget for names that should be fingerspelled. Be transparent that signs vary by region and generated breakdowns should be checked with Deaf instructors.",
-    userPrompt: `Create a custom lesson for ${typeof body.userName === "string" ? body.userName : "the learner"}.\nPhrase: ${prompt}`,
+    userPrompt: `Create a custom lesson for ${typeof requestBody.userName === "string" ? requestBody.userName : "the learner"}.\nPhrase: ${prompt}`,
     jsonMode: true
   });
 
