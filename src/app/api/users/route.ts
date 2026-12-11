@@ -7,6 +7,7 @@ export const runtime = "nodejs";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const minimumPasswordLength = 6;
+const passwordRequirementsMessage = "Password must include an uppercase letter, a lowercase letter, a number, and a special character.";
 
 function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");
@@ -25,6 +26,13 @@ function verifyPassword(password: string, passwordHash?: string): boolean {
 
 function validEmail(value: unknown): value is string {
   return typeof value === "string" && value.trim().length <= 254 && emailPattern.test(value.trim());
+}
+
+function meetsPasswordRequirements(password: string): boolean {
+  return /[A-Z]/.test(password)
+    && /[a-z]/.test(password)
+    && /\d/.test(password)
+    && /[^A-Za-z0-9\s]/.test(password);
 }
 
 function invalidBody() {
@@ -63,6 +71,9 @@ export async function POST(request: Request) {
     }
 
     if (mode === "signup") {
+      if (!meetsPasswordRequirements(body.password)) {
+        return NextResponse.json({ error: passwordRequirementsMessage }, { status: 400 });
+      }
       const fullName = typeof body.fullName === "string" ? body.fullName.trim() : "";
       if (!fullName) return NextResponse.json({ error: "Full name is required." }, { status: 400 });
       if (await getStoredUser(email)) {

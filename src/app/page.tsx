@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
-  ArrowDown, ArrowLeft, ArrowRight, AudioLines, BookOpen, Check, ChevronRight,
-  CirclePlay, Clock3, Eye, EyeOff, Gauge, Hand, HeartHandshake, Home, Lightbulb, LoaderCircle, LockKeyhole,
-  MessageCircle, Mic, Play, Sparkles, Target, Volume2, VolumeX,
+  ArrowLeft, ArrowRight, AudioLines, BookOpen, Check, ChevronRight,
+  CirclePlay, Clock3, Eye, EyeOff, Gauge, HeartHandshake, Home, Lightbulb, LoaderCircle,
+  Sparkles, Target, Volume2, VolumeX, X,
   WandSparkles
 } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
@@ -41,6 +41,7 @@ export default function HomePage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [authMode, setAuthMode] = useState<"signup" | "login">("signup");
+  const [authOpen, setAuthOpen] = useState(false);
   const [pace, setPace] = useState<"Relaxed" | "Fast-Track">("Relaxed");
   const [voiceOn, setVoiceOn] = useState(true);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -60,6 +61,23 @@ export default function HomePage() {
   const activeSign = activeCards[Math.min(activeIndex, activeCards.length - 1)];
   const masteredCount = user?.masteredSigns.filter((id) => lessonCards.some((lesson) => lesson.id === id)).length ?? 0;
   const firstName = user?.fullName.split(/\s+/)[0] || "";
+  const passwordRequirements = [
+    { label: "At least 6 characters", valid: password.length >= 6 },
+    { label: "Uppercase letter", valid: /[A-Z]/.test(password) },
+    { label: "Lowercase letter", valid: /[a-z]/.test(password) },
+    { label: "Number", valid: /\d/.test(password) },
+    { label: "Special character", valid: /[^A-Za-z0-9\s]/.test(password) }
+  ];
+  const signupPasswordValid = passwordRequirements.every((requirement) => requirement.valid);
+
+  useEffect(() => {
+    if (!authOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setAuthOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [authOpen]);
 
   useEffect(() => {
     if (!user || activeCards.length < 2) return;
@@ -104,6 +122,7 @@ export default function HomePage() {
 
   async function enterClassroom(profile: UserProfile, eventType?: string) {
     setUser(profile);
+    setAuthOpen(false);
     setActiveIndex(0);
     setMode("core");
     setCustomCards([]);
@@ -121,6 +140,12 @@ export default function HomePage() {
         say(reply.spokenMessage, voiceOn);
       }
     }
+  }
+
+  function openAuthForm(mode: "signup" | "login") {
+    setAuthMode(mode);
+    setError("");
+    setAuthOpen(true);
   }
 
   async function submitSignup(event: FormEvent<HTMLFormElement>) {
@@ -416,150 +441,72 @@ export default function HomePage() {
     <main id="top" className="min-h-screen overflow-hidden bg-white">
       <header className="sticky top-0 z-30 border-b border-sky-100/80 bg-white/90 backdrop-blur-xl">
         <nav className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3.5 lg:px-8" aria-label="Main navigation">
-          <a href="#" className="no-underline"><BrandMark/></a>
-          <div className="hidden items-center gap-7 md:flex">
-            <a href="#how-it-works" className="text-sm font-bold text-slate-600 no-underline hover:text-sky-700">How It Works</a>
-            <a href="#proactive-ai" className="text-sm font-bold text-slate-600 no-underline hover:text-sky-700">Proactive AI</a>
-            <a href="#curriculum" className="text-sm font-bold text-slate-600 no-underline hover:text-sky-700">Curriculum</a>
-          </div>
+          <a href="#" className="no-underline" aria-label="SignMentor home"><BrandMark/></a>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => void quickDemo()} disabled={busy} className="hidden rounded-xl border border-sky-200 px-3.5 py-2.5 text-xs font-extrabold text-sky-700 transition hover:bg-sky-50 sm:inline-flex">{busy ? "Starting…" : "1-Click Judge Demo"}</button>
-            <a href="#signup" className="rounded-xl bg-sky-500 px-4 py-2.5 text-xs font-extrabold text-white no-underline shadow-sm shadow-sky-200 transition hover:bg-sky-600 sm:text-sm">Start Learning Free</a>
+            <button type="button" onClick={() => openAuthForm("login")} className="rounded-xl border border-sky-200 px-3.5 py-2.5 text-xs font-extrabold text-sky-700 transition hover:bg-sky-50 sm:text-sm">Sign In</button>
+            <button type="button" onClick={() => openAuthForm("signup")} className="rounded-xl bg-sky-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm shadow-sky-200 transition hover:bg-sky-600 sm:text-sm">Create Account</button>
           </div>
         </nav>
       </header>
 
       <section className="relative overflow-hidden bg-gradient-to-b from-sky-50/80 via-white to-white">
         <div className="pointer-events-none absolute -right-36 -top-32 h-[490px] w-[490px] rounded-full bg-sky-100/70 blur-3xl"/>
-        <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-5 pb-20 pt-14 md:grid-cols-[1.05fr_.95fr] md:pb-24 md:pt-20 lg:px-8">
+        <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-5 py-12 md:grid-cols-[1fr_.9fr] md:py-16 lg:px-8">
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-sky-100 bg-white/90 px-3 py-1.5 text-xs font-extrabold text-sky-700 shadow-sm"><span className="h-2 w-2 rounded-full bg-sky-500"/> Your personal sign language learning studio</span>
-            <h1 className="mb-0 mt-6 max-w-2xl text-[42px] font-black leading-[1.08] tracking-[-.045em] text-slate-900 sm:text-5xl lg:text-[60px]">Learn Sign Language with an AI Teacher That <span className="text-sky-500">Guides You Proactively</span></h1>
-            <p className="mb-0 mt-5 max-w-xl text-base leading-7 text-slate-600 sm:text-lg">Practice through expressive animated sign demonstrations — no webcam or special hardware. Get thoughtful, timely coaching that helps each sign stick.</p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <a href="#signup" className="inline-flex items-center gap-2 rounded-xl bg-sky-500 px-5 py-3.5 text-sm font-extrabold text-white no-underline shadow-lg shadow-sky-200 transition hover:-translate-y-0.5 hover:bg-sky-600">Start Learning Free <ArrowRight size={17}/></a>
-              <button type="button" onClick={() => void quickDemo()} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3.5 text-sm font-extrabold text-slate-700 shadow-sm transition hover:border-sky-300 hover:text-sky-700"><CirclePlay size={18} className="text-sky-500"/> Launch Instant Demo</button>
-            </div>
-            <div className="mt-6 flex items-center gap-3 text-xs font-semibold text-slate-500"><span className="flex text-amber-400">★★★★★</span> Friendly practice, on your schedule <span className="text-slate-300">·</span> Free to start</div>
-            <div className="mt-10 flex flex-wrap gap-x-6 gap-y-3 border-t border-sky-100 pt-5 text-xs font-bold text-slate-500">
-              <span className="inline-flex items-center gap-2"><Check size={15} className="text-sky-500"/> No webcam needed</span>
-              <span className="inline-flex items-center gap-2"><Check size={15} className="text-sky-500"/> Learn at your pace</span>
-              <span className="inline-flex items-center gap-2"><Check size={15} className="text-sky-500"/> Practice real phrases</span>
-            </div>
+            <span className="inline-flex items-center gap-2 rounded-full border border-sky-100 bg-white/90 px-3 py-1.5 text-xs font-extrabold text-sky-700 shadow-sm">SignMentor by SignBridge Labs</span>
+            <h1 className="mb-0 mt-5 max-w-xl text-4xl font-black leading-tight tracking-tight text-slate-900 sm:text-5xl">Welcome to SignMentor</h1>
+            <p className="mb-0 mt-4 max-w-xl text-base leading-7 text-slate-600">Learn sign language with real human demonstrations, dynamic fingerspelling, and a proactive AI coach. Practice useful phrases at your own pace—no webcam required.</p>
+            <button type="button" onClick={() => openAuthForm("signup")} className="mt-7 flex w-full max-w-md items-center gap-4 rounded-2xl border border-sky-100 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-md">
+              <BrandMark compact/>
+              <span className="min-w-0 flex-1"><span className="block text-sm font-extrabold text-slate-900">Start learning</span><span className="mt-1 block text-xs text-slate-500">Create an account or sign in to continue.</span></span>
+              <ChevronRight size={18} className="shrink-0 text-sky-600"/>
+            </button>
+            <button type="button" onClick={() => void quickDemo()} disabled={busy} className="mt-3 inline-flex items-center gap-2 rounded-xl px-2 py-2 text-sm font-bold text-sky-700 transition hover:text-sky-900 disabled:opacity-50"><CirclePlay size={17}/>{busy ? "Starting demo…" : "Or enter the demo classroom"}</button>
+            {error && <p role="alert" className="mt-2 max-w-md rounded-lg bg-rose-50 p-3 text-sm font-semibold text-rose-700">{error}</p>}
           </div>
 
-          <div className="relative mx-auto w-full max-w-[540px]">
-            <div className="rounded-[30px] border border-sky-100 bg-white p-3 shadow-[0_30px_90px_-45px_rgba(2,132,199,.38)] sm:p-4">
-              <div className="mb-3 flex items-center justify-between px-1">
-                <div className="flex items-center gap-2"><BrandMark compact/><div><p className="m-0 text-xs font-extrabold text-slate-800">Sign studio</p><p className="m-0 text-[10px] font-semibold text-slate-400">Lesson 01 · Greetings</p></div></div>
-                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-extrabold text-emerald-700"><span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-emerald-500"/>LIVE</span>
-              </div>
+          <div className="mx-auto w-full max-w-[500px]">
+            <div className="rounded-[28px] border border-sky-100 bg-white p-3 shadow-[0_30px_90px_-45px_rgba(2,132,199,.38)] sm:p-4">
+              <div className="mb-3 flex items-center gap-3 px-1"><BrandMark compact/><div><p className="m-0 text-xs font-extrabold text-slate-800">Hello</p><p className="m-0 text-[10px] font-semibold text-slate-400">A warm welcome to your learning studio</p></div></div>
               <SignAnimationStage sign={coreLessons[0]} compact showBreakdown={false}/>
-              <div className="flex items-center justify-between px-2 pb-1 pt-3">
-                <div><p className="m-0 text-sm font-black text-slate-900">Hello</p><p className="mb-0 mt-1 text-[11px] font-medium text-slate-500">A small wave from the forehead</p></div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3 py-2 text-xs font-extrabold text-sky-700"><Play size={12} fill="currentColor"/> Watch sign</span>
+              <div className="px-2 pb-1 pt-3">
+                <p className="m-0 text-sm font-black text-slate-900">Hello! You&apos;re welcome at SignMentor.</p>
+                <p className="mb-0 mt-1 text-[11px] font-medium text-slate-500">Watch a real signer, then practice with your AI teacher.</p>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <section id="proactive-ai" className="mx-auto max-w-7xl px-5 py-20 lg:px-8">
-        <div className="mx-auto mb-11 max-w-2xl text-center">
-          <span className="text-xs font-extrabold uppercase tracking-[.16em] text-sky-600">A new kind of practice partner</span>
-          <h2 className="mb-0 mt-3 text-3xl font-black tracking-tight text-slate-900 sm:text-4xl">Why SignMentor?</h2>
-          <p className="mb-0 mt-3 text-sm leading-6 text-slate-500 sm:text-base">A thoughtful blend of visual learning and timely coaching — built to make getting started feel simple.</p>
-        </div>
-        <div className="grid gap-4 md:grid-cols-3">
-          {[
-            { icon: <MessageCircle size={21}/>, number: "01", title: "Proactive Observe → Decide → Act Teacher", text: "Get a helpful nudge when you pause, a memory trick when you need one, and friendly checkpoints as you progress." },
-            { icon: <Hand size={21}/>, number: "02", title: "Zero Hardware or Webcam Required", text: "Follow looping SVG sign demonstrations, slow them to half speed, explore handshape breakdowns, and fingerspell your own name." },
-            { icon: <WandSparkles size={21}/>, number: "03", title: "Learn Any Custom Phrase on Demand", text: "Try a work introduction, everyday greeting, or emergency scenario and turn it into bite-sized practice cards." }
-          ].map((item) => <article key={item.number} className="rounded-[24px] border border-sky-100 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-soft">
-            <div className="mb-5 flex items-center justify-between"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-sky-100 text-sky-600">{item.icon}</span><span className="text-sm font-black text-sky-200">{item.number}</span></div>
-            <h3 className="mb-2 text-lg font-extrabold leading-snug text-slate-900">{item.title}</h3><p className="mb-0 text-sm leading-6 text-slate-500">{item.text}</p>
-          </article>)}
-        </div>
-      </section>
-
-      <section id="how-it-works" className="bg-sky-50/70 py-20">
-        <div className="mx-auto max-w-7xl px-5 lg:px-8">
-          <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
-            <div><span className="text-xs font-extrabold uppercase tracking-[.16em] text-sky-600">Your first steps</span><h2 className="mb-0 mt-3 text-3xl font-black tracking-tight text-slate-900">How it works</h2></div>
-            <p className="mb-1 max-w-md text-sm leading-6 text-slate-500">Start with the essentials, then let curiosity lead. Your learning studio is ready whenever you are.</p>
-          </div>
-          <div className="grid gap-4 md:grid-cols-3">
-            {[
-              { icon: <LockKeyhole size={21}/>, title: "Make it yours", text: "Enter your name and choose a relaxed or fast-track pace. No lengthy setup." },
-              { icon: <Play size={21}/>, title: "Watch, notice, practice", text: "Explore a clear visual demonstration and break each sign into manageable parts." },
-              { icon: <Sparkles size={21}/>, title: "Get a timely nudge", text: "Your coach offers helpful memory tips, celebrates progress, and checks what you remember." }
-            ].map((item, index) => <article key={item.title} className="relative rounded-[22px] border border-sky-100 bg-white p-6">
-              <span className="mb-5 grid h-11 w-11 place-items-center rounded-xl bg-sky-500 text-white shadow-md shadow-sky-200">{item.icon}</span>
-              <span className="absolute right-5 top-5 text-xs font-black text-sky-200">STEP 0{index + 1}</span>
-              <h3 className="mb-2 text-base font-extrabold text-slate-900">{item.title}</h3><p className="mb-0 text-sm leading-6 text-slate-500">{item.text}</p>
-            </article>)}
-          </div>
-        </div>
-      </section>
-
-      <section id="curriculum" className="mx-auto max-w-7xl px-5 py-20 lg:px-8">
-        <div className="grid items-center gap-10 lg:grid-cols-[.8fr_1.2fr]">
-          <div>
-            <span className="text-xs font-extrabold uppercase tracking-[.16em] text-sky-600">Start with what matters</span>
-            <h2 className="mb-0 mt-3 text-3xl font-black tracking-tight text-slate-900 sm:text-4xl">Core introductions, made approachable.</h2>
-            <p className="mb-0 mt-4 text-sm leading-6 text-slate-500">Build a friendly foundation with eight practical phrases. Each lesson guides your eyes to handshape, location, movement, and expression.</p>
-            <a href="#signup" className="mt-6 inline-flex items-center gap-2 text-sm font-extrabold text-sky-700 no-underline hover:text-sky-900">Explore the curriculum <ArrowRight size={16}/></a>
-            <p className="mb-0 mt-8 flex gap-2 rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-900"><span>✦</span><span>Sign languages are complete, living languages with regional and community variation. Our visual practice aids are a starting point — learn with Deaf-led resources too.</span></p>
-          </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {coreLessons.map((lesson, index) => <div key={lesson.id} className="rounded-2xl border border-sky-100 bg-white p-4 shadow-sm transition hover:border-sky-300 hover:shadow-soft">
-              <div className="mb-4 grid h-10 w-10 place-items-center rounded-xl bg-sky-50 text-sm font-black text-sky-600">{String(index + 1).padStart(2, "0")}</div>
-              <p className="mb-1 text-sm font-extrabold text-slate-800">{lesson.phrase}</p>
-              <p className="m-0 text-[10px] font-bold uppercase tracking-wider text-slate-400">{lesson.category}</p>
-            </div>)}
-          </div>
-        </div>
-      </section>
-
-      <section id="signup" className="bg-gradient-to-br from-sky-600 to-sky-500 py-16 sm:py-20">
-        <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 lg:grid-cols-[1fr_.85fr] lg:px-8">
-          <div className="text-white">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-extrabold"><Sparkles size={14}/> SignMentor by SignBridge Labs</span>
-            <h2 className="mb-0 mt-5 max-w-xl text-3xl font-black tracking-tight sm:text-5xl">Your first sign is closer than you think.</h2>
-            <p className="mb-0 mt-4 max-w-lg text-sm leading-6 text-sky-50 sm:text-base">Create a free learner profile and start practicing right away. Or jump into a sample classroom in one click.</p>
-            <div className="mt-7 flex flex-wrap gap-4 text-xs font-bold text-white/90"><span className="inline-flex items-center gap-2"><Check size={15}/> Free to get started</span><span className="inline-flex items-center gap-2"><Check size={15}/> No webcam or setup</span></div>
-            <a href="#top" className="mt-7 inline-flex items-center gap-2 text-xs font-bold text-white/80 no-underline hover:text-white"><ArrowDown size={14}/> Back to top</a>
-          </div>
-          <div className="rounded-[28px] bg-white p-6 shadow-2xl sm:p-8">
-            <div className="mb-5 flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-sky-100 text-sky-600"><Mic size={20}/></span><div><h3 className="m-0 text-xl font-black text-slate-900">{authMode === "signup" ? "Start learning free" : "Welcome back"}</h3><p className="mb-0 mt-1 text-xs text-slate-500">{authMode === "signup" ? "Create your account and start your first lesson." : "Sign in to pick up where you left off."}</p></div></div>
-            <div className="mb-5 grid grid-cols-2 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Account access">
-              <button type="button" role="tab" aria-selected={authMode === "signup"} onClick={() => { setAuthMode("signup"); setError(""); }} className={`rounded-lg px-3 py-2.5 text-xs font-extrabold transition ${authMode === "signup" ? "bg-white text-sky-700 shadow-sm" : "text-slate-500"}`}>Create Account</button>
-              <button type="button" role="tab" aria-selected={authMode === "login"} onClick={() => { setAuthMode("login"); setError(""); }} className={`rounded-lg px-3 py-2.5 text-xs font-extrabold transition ${authMode === "login" ? "bg-white text-sky-700 shadow-sm" : "text-slate-500"}`}>Sign In</button>
+      {authOpen && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
+          <button type="button" className="absolute inset-0 cursor-default bg-slate-950/45 backdrop-blur-sm" onClick={() => setAuthOpen(false)} aria-label="Close account form"/>
+          <section className="relative z-10 max-h-[92vh] w-full max-w-md overflow-y-auto rounded-[28px] bg-white p-6 shadow-2xl sm:p-8" role="dialog" aria-modal="true" aria-labelledby="account-dialog-title">
+            <div className="mb-5 flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3"><BrandMark compact/><div><h2 id="account-dialog-title" className="m-0 text-xl font-black text-slate-900">{authMode === "signup" ? "Create your account" : "Welcome back"}</h2><p className="mb-0 mt-1 text-xs text-slate-500">{authMode === "signup" ? "Start learning with SignMentor." : "Sign in to continue learning."}</p></div></div>
+              <button type="button" onClick={() => setAuthOpen(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Close account form"><X size={18}/></button>
             </div>
             <form onSubmit={(event) => void (authMode === "signup" ? submitSignup(event) : submitLogin(event))} className="space-y-4">
-              {authMode === "signup" && <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-700">Full Name</span><input required autoComplete="name" value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="e.g. Alex Rivera" className="h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:ring-4 focus:ring-sky-100"/></label>}
-              <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-700">Email Address</span><input required type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" className="h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:ring-4 focus:ring-sky-100"/></label>
-              <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-700">Password</span><span className="relative block"><input required type={showPassword ? "text" : "password"} minLength={authMode === "signup" ? 6 : undefined} autoComplete={authMode === "signup" ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 6 characters" className="h-11 w-full rounded-xl border border-slate-200 px-3.5 pr-12 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:ring-4 focus:ring-sky-100"/><button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-sky-700">{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></span>{authMode === "signup" && <span className={`mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold ${password.length >= 6 ? "text-emerald-600" : "text-slate-400"}`}><Check size={13}/> At least 6 characters</span>}{authMode === "login" && password.length > 0 && password.length < 6 && <span className="mt-1.5 block text-[11px] font-semibold text-rose-600">Password must be at least 6 characters.</span>}</label>
+              {authMode === "signup" && <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-700">Full Name</span><input required autoFocus autoComplete="name" value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="Your name" className="h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:ring-4 focus:ring-sky-100"/></label>}
+              <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-700">Email Address</span><input required autoFocus={authMode === "login"} type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" className="h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:ring-4 focus:ring-sky-100"/></label>
+              <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-700">Password</span><span className="relative block"><input required type={showPassword ? "text" : "password"} minLength={authMode === "signup" ? 6 : undefined} autoComplete={authMode === "signup" ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" className="h-11 w-full rounded-xl border border-slate-200 px-3.5 pr-12 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-sky-400 focus:ring-4 focus:ring-sky-100"/><button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-sky-700">{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></span>{authMode === "signup" && <span className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1 text-[10px] font-semibold">{passwordRequirements.map((requirement) => <span key={requirement.label} className={`flex items-center gap-1 ${requirement.valid ? "text-emerald-600" : "text-slate-400"}`}>{requirement.valid ? <Check size={12}/> : <span className="ml-0.5 h-2 w-2 rounded-full border border-current"/>}{requirement.label}</span>)}</span>}{authMode === "login" && password.length > 0 && password.length < 6 && <span className="mt-1.5 block text-[11px] font-semibold text-rose-600">Password must be at least 6 characters.</span>}</label>
               {authMode === "signup" && <fieldset><legend className="mb-2 text-xs font-bold text-slate-700">Learning Pace</legend><div className="grid grid-cols-2 gap-2">
                 {(["Relaxed", "Fast-Track"] as const).map((option) => <button type="button" key={option} onClick={() => setPace(option)} aria-pressed={pace === option} className={`rounded-xl border px-3 py-2.5 text-xs font-extrabold transition ${pace === option ? "border-sky-400 bg-sky-50 text-sky-700 ring-2 ring-sky-100" : "border-slate-200 text-slate-500 hover:border-sky-200"}`}>{option === "Relaxed" ? "☁ " : "⚡ "}{option}</button>)}
               </div></fieldset>}
               {error && <p role="alert" className="m-0 rounded-lg bg-rose-50 p-2.5 text-xs font-semibold text-rose-700">{error}</p>}
-              <button type="submit" disabled={busy || (authMode === "signup" && password.length < 6)} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-sky-500 text-sm font-extrabold text-white shadow-md shadow-sky-200 transition hover:bg-sky-600 disabled:cursor-not-allowed disabled:opacity-50">{busy ? <LoaderCircle size={17} className="animate-spin"/> : null}{authMode === "signup" ? "Create Account" : "Sign In"} <ArrowRight size={16}/></button>
+              <button type="submit" disabled={busy || (authMode === "signup" ? !signupPasswordValid : password.length < 6)} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-sky-500 text-sm font-extrabold text-white shadow-md shadow-sky-200 transition hover:bg-sky-600 disabled:cursor-not-allowed disabled:opacity-50">{busy ? <LoaderCircle size={17} className="animate-spin"/> : null}{authMode === "signup" ? "Create Account" : "Sign In"} <ArrowRight size={16}/></button>
             </form>
+            <p className="my-4 text-center text-xs text-slate-500">
+              {authMode === "signup" ? "Already have an account?" : "New to SignMentor?"}{" "}
+              <button type="button" onClick={() => { setAuthMode(authMode === "signup" ? "login" : "signup"); setPassword(""); setError(""); }} className="font-extrabold text-sky-700 underline decoration-sky-200 underline-offset-2 hover:text-sky-800">
+                {authMode === "signup" ? "Sign In" : "Create Account"}
+              </button>
+            </p>
             <div className="my-4 flex items-center gap-3 text-[10px] font-bold uppercase tracking-widest text-slate-300"><span className="h-px flex-1 bg-slate-100"/>OR<span className="h-px flex-1 bg-slate-100"/></div>
             <button type="button" onClick={() => void quickDemo()} disabled={busy} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-sky-200 bg-white text-xs font-extrabold text-sky-700 transition hover:bg-sky-50 disabled:opacity-50"><CirclePlay size={16}/> Launch Instant Demo</button>
-            <p className="mb-0 mt-4 text-center text-[10px] leading-relaxed text-slate-400">Your password is securely hashed before it is stored. Learner progress is saved locally by this demo app.</p>
-          </div>
+          </section>
         </div>
-      </section>
-
-      <footer className="border-t border-sky-100 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-6 lg:px-8">
-          <div className="flex items-center gap-3"><BrandMark/><span className="hidden h-5 w-px bg-slate-200 sm:block"/><span className="text-xs font-semibold text-slate-400">by SignBridge Labs</span></div>
-          <p className="m-0 text-xs text-slate-400">Made for curious minds and kinder conversations.</p>
-          <span className="text-[11px] font-bold text-slate-400">© 2026 SignBridge Labs</span>
-        </div>
-      </footer>
+      )}
     </main>
   );
 }
