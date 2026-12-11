@@ -39,7 +39,7 @@ function deterministicFallback({ systemPrompt, userPrompt, jsonMode }: GenerateO
     return JSON.stringify({ cards });
   }
 
-  let event: { eventType?: string; learnerName?: string; currentSign?: { phrase?: string; memoryTip?: string; facialExpression?: string }; quizContext?: { selectedAnswer?: string; correctAnswer?: string } } = {};
+  let event: { eventType?: string; learnerName?: string; currentSign?: { phrase?: string; memoryTip?: string; facialExpression?: string; movement?: string }; quizContext?: { selectedAnswer?: string; correctAnswer?: string } } = {};
   try {
     event = JSON.parse(userPrompt) as typeof event;
   } catch {
