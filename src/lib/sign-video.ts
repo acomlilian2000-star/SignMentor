@@ -175,7 +175,10 @@ async function searchWikimediaLetterImage(letter: string): Promise<string | null
 function getWikimediaLetterImage(letter: string): Promise<string | null> {
   const cached = letterImageCache.get(letter);
   if (cached) return cached;
-  const lookup = searchWikimediaLetterImage(letter);
+  const lookup = searchWikimediaLetterImage(letter).then((imageUrl) => {
+    if (!imageUrl) letterImageCache.delete(letter);
+    return imageUrl;
+  });
   letterImageCache.set(letter, lookup);
   return lookup;
 }
@@ -184,10 +187,13 @@ async function resolveLetterImages(letters: string[]): Promise<Record<string, st
   const uniqueLetters = [...new Set(letters.filter((letter) => /^[A-Z]$/.test(letter)))];
   if (!uniqueLetters.length) return {};
 
-  const lookups = await Promise.all(uniqueLetters.map(async (letter) => [letter, await getWikimediaLetterImage(letter)] as const));
   const images: Record<string, string> = {};
-  for (const [letter, url] of lookups) {
-    if (url) images[letter] = url;
+  for (let offset = 0; offset < uniqueLetters.length; offset += 6) {
+    const batch = uniqueLetters.slice(offset, offset + 6);
+    const lookups = await Promise.all(batch.map(async (letter) => [letter, await getWikimediaLetterImage(letter)] as const));
+    for (const [letter, url] of lookups) {
+      if (url) images[letter] = url;
+    }
   }
   return images;
 }

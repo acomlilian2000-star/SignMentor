@@ -74,7 +74,7 @@ export async function POST(request: Request) {
     const fingerspelledCards = cards.filter((card) => card.resolvedMedia?.type === "fingerspell");
     const telemetry = {
       observation: `${cards.length} sequential gloss cards were generated and sent for live media discovery.`,
-      decision: "Use SignASL Live streams when available and automatically fingerspell glosses without a video.",
+      decision: "Search SignASL, Handspeak, and Wikimedia Commons; use Wikimedia hand guides when no video is available.",
       action: `Resolved ${videoCards.length} real human video${videoCards.length === 1 ? "" : "s"}; fingerspelled ${fingerspelledCards.length} gloss${fingerspelledCards.length === 1 ? "" : "es"}.`,
       videoCount: videoCards.length,
       fingerspelledGlosses: fingerspelledCards.map((card) => card.gloss)

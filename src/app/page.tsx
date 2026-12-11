@@ -61,6 +61,28 @@ export default function HomePage() {
   const masteredCount = user?.masteredSigns.filter((id) => lessonCards.some((lesson) => lesson.id === id)).length ?? 0;
   const firstName = user?.fullName.split(/\s+/)[0] || "";
 
+  useEffect(() => {
+    if (!user || activeCards.length < 2) return;
+    const nextSign = activeCards[(activeIndex + 1) % activeCards.length];
+    if (nextSign.resolvedMedia) return;
+    const query = new URLSearchParams({ gloss: nextSign.gloss });
+    const fingerspellWord = nextSign.fingerspellWord ?? nextSign.fingerspellTarget;
+    if (fingerspellWord) query.set("fingerspellWord", fingerspellWord);
+    if (nextSign.isProperName) query.set("isProperName", "true");
+    const controller = new AbortController();
+
+    void fetch(`/api/sign-video?${query}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`Upcoming sign lookup failed with status ${response.status}.`);
+        await response.json();
+      })
+      .catch((prefetchError: unknown) => {
+        if (!controller.signal.aborted) console.warn("Could not prefetch the next sign's media.", prefetchError);
+      });
+
+    return () => controller.abort();
+  }, [activeCards, activeIndex, user]);
+
   const postAgent = useCallback(async (eventType: string, currentSign?: SignCard, quizContext?: unknown) => {
     try {
       const response = await fetch("/api/agent", {

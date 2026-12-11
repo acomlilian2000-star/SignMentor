@@ -72,9 +72,9 @@ export async function POST(request: Request) {
   return NextResponse.json({
     results,
     telemetry: {
-      observation: `${results.length} glosses were submitted for live dictionary lookup.`,
-      decision: "Resolve available SignASL streams and spell any gloss without a playable stream.",
-      action: "Live media resolution completed.",
+      observation: `${results.length} glosses were submitted for live media discovery.`,
+      decision: "Search SignASL and Handspeak, then Wikimedia Commons; fingerspell when no video is available.",
+      action: "Media discovery and proxy URL generation completed.",
       videoCount: results.filter((result) => result.type === "video").length,
       fingerspelledGlosses: results.filter((result) => result.type === "fingerspell").map((result) => result.gloss)
     }
