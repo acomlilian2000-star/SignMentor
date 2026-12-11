@@ -11,6 +11,10 @@ SignMentor is a Next.js App Router learning studio by SignBridge Labs. It includ
 
 The local Ollama defaults are `http://localhost:11434` and `llama3.2:3b`. Change them with `OLLAMA_BASE_URL` and `OLLAMA_MODEL`.
 
+## Accounts
+
+Create an account with an email address and a password of at least 6 characters, or sign in with those credentials. Passwords are stored as salted `scrypt` hashes; the API returns learner profiles without password hashes. Use **Launch Instant Demo** to open the built-in `demo@signmentor.ai` classroom without creating credentials.
+
 ## Validation
 
 - `npm run typecheck` checks the TypeScript application.
