@@ -69,8 +69,8 @@ export default function HomePage() {
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "The coaching service is unavailable.");
       return null;
-    }, [user, voiceOn]);
-  }
+    }
+  }, [user, voiceOn]);
 
   async function enterClassroom(profile: UserProfile, eventType?: string) {
     setUser(profile);
