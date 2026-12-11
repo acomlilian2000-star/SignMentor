@@ -16,6 +16,9 @@ function toSignCard(value: unknown, index: number): SignCard | null {
   const animationPreset = typeof card.animationPreset === "string" && presets.includes(card.animationPreset as AnimationPreset)
     ? card.animationPreset as AnimationPreset
     : "fingerspell";
+  const fingerspellWord = typeof card.fingerspellWord === "string"
+    ? card.fingerspellWord
+    : typeof card.fingerspellTarget === "string" ? card.fingerspellTarget : undefined;
   return {
     id: typeof card.id === "string" ? card.id : `custom-${index + 1}`,
     phrase: card.phrase as string,
@@ -28,7 +31,7 @@ function toSignCard(value: unknown, index: number): SignCard | null {
     animationPreset,
     isProperNounOrTechnical: card.isProperNounOrTechnical,
     ...(typeof card.isProperName === "boolean" ? { isProperName: card.isProperName } : {}),
-    ...(typeof card.fingerspellTarget === "string" ? { fingerspellTarget: card.fingerspellTarget } : {})
+    ...(fingerspellWord ? { fingerspellTarget: fingerspellWord, fingerspellWord } : {})
   };
 }
 
@@ -48,7 +51,7 @@ export async function POST(request: Request) {
   if (prompt.length > 500) return NextResponse.json({ error: "Keep your prompt to 500 characters or fewer." }, { status: 400 });
 
   const result = await generateAgentResponse({
-    systemPrompt: "Create a respectful, beginner-friendly sign-language study aid. Return a JSON object with a cards array of 2 to 5 sequential ASL gloss cards. Prefer one concise gloss token per card so each can be looked up independently. Each card needs phrase, gloss, isProperNounOrTechnical (boolean), handshape, location, movement, facialExpression, memoryTip, and animationPreset (wave, point, tap_chest, circular_motion, two_hand_meet, chin_forward, or fingerspell). Include isProperName and fingerspellTarget for names that should be fingerspelled. Be transparent that signs vary by region and generated breakdowns should be checked with Deaf instructors.",
+    systemPrompt: "Create a respectful, beginner-friendly sign-language study aid. Return a JSON object with a cards array of 2 to 5 sequential ASL gloss cards. Prefer one concise gloss token per card so each can be looked up independently. Each card needs phrase, gloss, isProperNounOrTechnical (boolean), handshape, location, movement, facialExpression, memoryTip, and animationPreset (wave, point, tap_chest, circular_motion, two_hand_meet, chin_forward, or fingerspell). Include isProperName and fingerspellWord for names that should be fingerspelled. Be transparent that signs vary by region and generated breakdowns should be checked with Deaf instructors.",
     userPrompt: `Create a custom lesson for ${typeof requestBody.userName === "string" ? requestBody.userName : "the learner"}.\nPhrase: ${prompt}`,
     jsonMode: true
   });
@@ -63,7 +66,7 @@ export async function POST(request: Request) {
     const cards = await Promise.all(generatedCards.map(async (card) => ({
       ...card,
       resolvedMedia: await resolveGlossMedia(card.gloss, {
-        fingerspellTarget: card.fingerspellTarget,
+        fingerspellTarget: card.fingerspellWord ?? card.fingerspellTarget,
         isProperName: card.isProperName
       })
     })));

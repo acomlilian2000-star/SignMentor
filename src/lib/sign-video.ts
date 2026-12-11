@@ -126,7 +126,7 @@ function proxyStreamUrl(url: string): string {
 }
 
 function letterFromTitle(title: string): string | null {
-  const match = title.match(/(?:ASL[_ ]letter[_ ]|ASL[_ ]|letter[_ ])([A-Z])(?:[_. ]|$)/i);
+  const match = title.match(/(?:American[_ ]Sign[_ ]Language[_ ](?:letter[_ ])?|Sign[_ ]language[_ ]|ASL[_ ]letter[_ ]|ASL[_ ]|letter[_ ])([A-Z])(?:[_. ]|$)/i);
   return match?.[1]?.toUpperCase() ?? null;
 }
 
@@ -141,73 +141,12 @@ function commonsImageUrl(value: string | undefined): string | null {
   }
 }
 
-async function requestExactLetterImages(letters: string[]): Promise<Record<string, string>> {
-  const images: Record<string, string> = {};
-  const titleToLetter = new Map<string, string>();
-  const titles = letters.flatMap((letter) => {
-    const candidates = [
-      `File:ASL_letter_${letter}.jpg`,
-      `File:ASL_letter_${letter}.svg`,
-      `File:ASL letter ${letter}.jpg`,
-      `File:ASL letter ${letter}.svg`
-    ];
-    for (const title of candidates) titleToLetter.set(title.toLowerCase(), letter);
-    return candidates;
-  });
-
-  for (let offset = 0; offset < titles.length; offset += 45) {
-    const batch = titles.slice(offset, offset + 45);
-    const apiUrl = new URL("https://commons.wikimedia.org/w/api.php");
-    apiUrl.search = new URLSearchParams({
-      action: "query",
-      titles: batch.join("|"),
-      prop: "imageinfo",
-      iiprop: "url",
-      iiurlwidth: "360",
-      format: "json"
-    }).toString();
-
-    try {
-      const response = await fetch(apiUrl, {
-        headers: { Accept: "application/json", "User-Agent": userAgent },
-        signal: AbortSignal.timeout(5000),
-        cache: "no-store"
-      });
-      if (!response.ok) continue;
-      const data = await response.json() as {
-        query?: {
-          pages?: Record<string, WikimediaPage>;
-          normalized?: Array<{ from: string; to: string }>;
-          redirects?: Array<{ from: string; to: string }>;
-        };
-      };
-      const aliasToLetter = new Map(titleToLetter);
-      for (const alias of [...(data.query?.normalized ?? []), ...(data.query?.redirects ?? [])]) {
-        const letter = aliasToLetter.get(alias.from.toLowerCase()) ?? aliasToLetter.get(alias.to.toLowerCase());
-        if (letter) {
-          aliasToLetter.set(alias.from.toLowerCase(), letter);
-          aliasToLetter.set(alias.to.toLowerCase(), letter);
-        }
-      }
-      for (const page of Object.values(data.query?.pages ?? {})) {
-        if (!page.title) continue;
-        const letter = aliasToLetter.get(page.title.toLowerCase()) ?? letterFromTitle(page.title);
-        const imageUrl = commonsImageUrl(page.imageinfo?.[0]?.thumburl ?? page.imageinfo?.[0]?.url);
-        if (letter && imageUrl) images[letter] = imageUrl;
-      }
-    } catch {
-      continue;
-    }
-  }
-  return images;
-}
-
 async function searchWikimediaLetterImage(letter: string): Promise<string | null> {
   const apiUrl = new URL("https://commons.wikimedia.org/w/api.php");
   apiUrl.search = new URLSearchParams({
     action: "query",
     generator: "search",
-    gsrsearch: `ASL alphabet letter ${letter} handshape fingerspelling`,
+    gsrsearch: `ASL letter ${letter} hand`,
     gsrnamespace: "6",
     gsrlimit: "10",
     prop: "imageinfo",
@@ -245,9 +184,8 @@ async function resolveLetterImages(letters: string[]): Promise<Record<string, st
   const uniqueLetters = [...new Set(letters.filter((letter) => /^[A-Z]$/.test(letter)))];
   if (!uniqueLetters.length) return {};
 
-  const images = await requestExactLetterImages(uniqueLetters);
-  const unresolved = uniqueLetters.filter((letter) => !images[letter]);
-  const lookups = await Promise.all(unresolved.map(async (letter) => [letter, await getWikimediaLetterImage(letter)] as const));
+  const lookups = await Promise.all(uniqueLetters.map(async (letter) => [letter, await getWikimediaLetterImage(letter)] as const));
+  const images: Record<string, string> = {};
   for (const [letter, url] of lookups) {
     if (url) images[letter] = url;
   }
