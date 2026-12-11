@@ -106,6 +106,3 @@ export async function resolveGlossMedia(glossInput: string, options: ResolveOpti
   }
 }
 
-export function normalizeVideoGloss(gloss: string): string {
-  return normalizeGloss(gloss);
-}

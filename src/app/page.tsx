@@ -14,6 +14,11 @@ import { coreLessons, lessonsForUser, type SignCard, type UserProfile } from "@/
 
 type Provider = "openai" | "ollama" | "fallback";
 type AgentReply = { spokenMessage: string; visualTip: string; provider: Provider; latencyMs: number };
+type CustomLessonResponse = {
+  cards: SignCard[];
+  provider: Provider;
+  telemetry?: { videoCount?: number; fingerspelledGlosses?: string[] };
+};
 
 const starterPrompts = [
   "How do I say I am a software developer?",
@@ -203,16 +208,19 @@ export default function HomePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ prompt, userName: user?.fullName })
       });
-      const data = await response.json();
+      const data = await response.json() as CustomLessonResponse & { error?: string };
       if (!response.ok) throw new Error(data.error || "Could not build that lesson.");
-      setCustomCards(data.cards as SignCard[]);
-      setProvider(data.provider as Provider);
+      if (!Array.isArray(data.cards) || data.cards.length < 2) throw new Error("The generated lesson did not contain valid sign cards.");
+      const videoCount = Number.isInteger(data.telemetry?.videoCount) ? data.telemetry?.videoCount ?? 0 : 0;
+      const fingerspelledGlosses = Array.isArray(data.telemetry?.fingerspelledGlosses) ? data.telemetry.fingerspelledGlosses : [];
+      setCustomCards(data.cards);
+      setProvider(data.provider);
       setMode("custom");
       setActiveIndex(0);
       setCustomInput(prompt);
-      setFeedback(`${data.cards.length} practice cards are ready.`);
+      setFeedback(`${data.cards.length} practice cards are ready. Observe -> Decide -> Act: ${videoCount} live videos found; auto-fingerspelled ${fingerspelledGlosses.length ? fingerspelledGlosses.join(", ") : "none"}.`);
       if (user) {
-        const nextUser = { ...user, customLessons: [...user.customLessons, data.cards as SignCard[]] };
+        const nextUser = { ...user, customLessons: [...user.customLessons, data.cards] };
         await saveProgress(nextUser);
       }
     } catch (requestError) {
