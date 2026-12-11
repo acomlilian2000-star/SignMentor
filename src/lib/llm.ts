@@ -13,7 +13,6 @@ type GenerateOptions = {
 };
 
 function deterministicFallback({ systemPrompt, userPrompt, jsonMode }: GenerateOptions): string {
-  const prompt = `${systemPrompt}\n${userPrompt}`;
   if (!jsonMode) {
     return "Let's make this easy to remember. Watch the handshape first, then practice the movement slowly. Keep your face and eyebrows engaged because expression is part of the message.";
   }

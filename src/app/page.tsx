@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ArrowDown, ArrowLeft, ArrowRight, AudioLines, BookOpen, Check, ChevronRight,
   CirclePlay, Clock3, Hand, HeartHandshake, Lightbulb, LoaderCircle, LockKeyhole,
-  MessageCircle, Mic, Pause, Play, RotateCcw, Sparkles, Target, Volume2, VolumeX,
+  MessageCircle, Mic, Play, Sparkles, Target, Volume2, VolumeX,
   WandSparkles
 } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
@@ -53,7 +53,7 @@ export default function HomePage() {
   const masteredCount = user?.masteredSigns.filter((id) => lessonCards.some((lesson) => lesson.id === id)).length ?? 0;
   const firstName = user?.fullName.split(/\s+/)[0] || "";
 
-  async function postAgent(eventType: string, currentSign?: SignCard, quizContext?: unknown) {
+  const postAgent = useCallback(async (eventType: string, currentSign?: SignCard, quizContext?: unknown) => {
     try {
       const response = await fetch("/api/agent", {
         method: "POST",
@@ -69,7 +69,7 @@ export default function HomePage() {
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "The coaching service is unavailable.");
       return null;
-    }
+    }, [user, voiceOn]);
   }
 
   async function enterClassroom(profile: UserProfile, eventType?: string) {
@@ -229,7 +229,7 @@ export default function HomePage() {
       void postAgent("STUDY_PAUSE", activeSign);
     }, 12000);
     return () => window.clearTimeout(timer);
-  }, [user?.username, mode, activeIndex, customCards]);
+  }, [activeSign, activeIndex, customCards, mode, postAgent, user]);
 
   const providerName = provider === "openai" ? "OpenAI · gpt-4o-mini" : provider === "ollama" ? "Ollama · llama3.2:3b" : "Offline coach";
 
@@ -377,7 +377,7 @@ export default function HomePage() {
 
           <div className="relative mx-auto w-full max-w-[540px]">
             <div className="absolute -left-7 top-14 z-10 hidden rounded-2xl border border-sky-100 bg-white p-3 shadow-soft sm:block">
-              <div className="flex items-center gap-2"><span className="grid h-8 w-8 place-items-center rounded-xl bg-emerald-50 text-emerald-600"><Check size={16}/></span><div><p className="m-0 text-[11px] font-bold text-slate-500">Practice streak</p><p className="m-0 text-sm font-black text-slate-800">You're on a roll!</p></div></div>
+              <div className="flex items-center gap-2"><span className="grid h-8 w-8 place-items-center rounded-xl bg-emerald-50 text-emerald-600"><Check size={16}/></span><div><p className="m-0 text-[11px] font-bold text-slate-500">Practice streak</p><p className="m-0 text-sm font-black text-slate-800">You&apos;re on a roll!</p></div></div>
             </div>
             <div className="absolute -right-4 bottom-12 z-10 hidden max-w-[190px] rounded-2xl border border-sky-100 bg-white p-3 shadow-soft sm:block">
               <p className="mb-1 flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-widest text-sky-600"><Sparkles size={12}/> Coach tip</p><p className="m-0 text-xs font-semibold leading-relaxed text-slate-700">Your eyebrows help show the question — they’re part of the sign!</p>
