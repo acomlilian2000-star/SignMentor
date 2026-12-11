@@ -73,8 +73,8 @@ export async function POST(request: Request) {
     results,
     telemetry: {
       observation: `${results.length} glosses were submitted for live media discovery.`,
-      decision: "Search SignASL and Handspeak, then Wikimedia Commons; fingerspell when no video is available.",
-      action: "Media discovery and proxy URL generation completed.",
+      decision: "Search StartASL first, then accept only StartASL clips embedded on SignASL; fingerspell when no clip is available.",
+      action: "StartASL media discovery, fingerspelling fallback, and proxy URL generation completed.",
       videoCount: results.filter((result) => result.type === "video").length,
       fingerspelledGlosses: results.filter((result) => result.type === "fingerspell").map((result) => result.gloss)
     }

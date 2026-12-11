@@ -10,7 +10,7 @@ import {
 import { BrandMark } from "@/components/BrandMark";
 import InteractiveDrillModal from "@/components/InteractiveDrillModal";
 import SignAnimationStage from "@/components/SignAnimationStage";
-import { coreLessons, lessonsForUser, type SignCard, type UserProfile } from "@/data/lessons";
+import { coreLessons, lessonsForUser, tokenizeGloss, type SignCard, type UserProfile } from "@/data/lessons";
 
 type Provider = "openai" | "ollama" | "fallback";
 type AgentReply = { spokenMessage: string; visualTip: string; provider: Provider; latencyMs: number };
@@ -82,14 +82,28 @@ export default function HomePage() {
   useEffect(() => {
     if (!user || activeCards.length < 2) return;
     const nextSign = activeCards[(activeIndex + 1) % activeCards.length];
-    if (nextSign.resolvedMedia) return;
-    const query = new URLSearchParams({ gloss: nextSign.gloss });
+    if (nextSign.resolvedMediaSequence?.length || nextSign.resolvedMedia) return;
     const fingerspellWord = nextSign.fingerspellWord ?? nextSign.fingerspellTarget;
-    if (fingerspellWord) query.set("fingerspellWord", fingerspellWord);
-    if (nextSign.isProperName) query.set("isProperName", "true");
+    const phraseGloss = nextSign.category && tokenizeGloss(nextSign.gloss).length > 1 && !fingerspellWord
+      ? tokenizeGloss(nextSign.phrase).join(" ")
+      : "";
+    const glosses: Array<{ gloss: string; fingerspellTarget?: string; isProperName?: boolean }> = tokenizeGloss(nextSign.gloss).map((gloss) => ({
+      gloss,
+      ...(!fingerspellWord && nextSign.isProperName ? { isProperName: true } : {})
+    }));
+    if (phraseGloss) glosses.unshift({ gloss: phraseGloss });
+    if (fingerspellWord) {
+      glosses.push({ gloss: fingerspellWord, fingerspellTarget: fingerspellWord, isProperName: true });
+    }
+    if (!glosses.length) glosses.push({ gloss: nextSign.gloss });
     const controller = new AbortController();
 
-    void fetch(`/api/sign-video?${query}`, { signal: controller.signal })
+    void fetch("/api/sign-video", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ glosses }),
+      signal: controller.signal
+    })
       .then(async (response) => {
         if (!response.ok) throw new Error(`Upcoming sign lookup failed with status ${response.status}.`);
         await response.json();
@@ -385,7 +399,10 @@ export default function HomePage() {
                 </div>
                 <span className="text-xs font-bold text-slate-400">{activeIndex + 1} of {activeCards.length}</span>
               </div>
-              <SignAnimationStage sign={activeSign}/>
+              <SignAnimationStage
+                sign={activeSign}
+                onSequenceComplete={mode === "custom" ? () => setActiveIndex((index) => (index + 1) % activeCards.length) : undefined}
+              />
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                 <button type="button" onClick={() => setActiveIndex((index) => (index - 1 + activeCards.length) % activeCards.length)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-600 hover:bg-slate-50"><ArrowLeft size={16}/> Previous</button>
                 <div className="flex flex-wrap gap-2">

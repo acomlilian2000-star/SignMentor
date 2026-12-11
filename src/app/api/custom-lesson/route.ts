@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import type { AnimationPreset, SignCard } from "@/data/lessons";
+import { tokenizeGloss, type AnimationPreset, type ResolvedMedia, type SignCard } from "@/data/lessons";
 import { generateAgentResponse } from "@/lib/llm";
 import { resolveGlossMedia } from "@/lib/sign-video";
 
@@ -16,9 +16,10 @@ function toSignCard(value: unknown, index: number): SignCard | null {
   const animationPreset = typeof card.animationPreset === "string" && presets.includes(card.animationPreset as AnimationPreset)
     ? card.animationPreset as AnimationPreset
     : "fingerspell";
-  const fingerspellWord = typeof card.fingerspellWord === "string"
+  const isProperName = card.isProperName === true;
+  const fingerspellWord = isProperName && typeof card.fingerspellWord === "string"
     ? card.fingerspellWord
-    : typeof card.fingerspellTarget === "string" ? card.fingerspellTarget : undefined;
+    : isProperName && typeof card.fingerspellTarget === "string" ? card.fingerspellTarget : undefined;
   return {
     id: typeof card.id === "string" ? card.id : `custom-${index + 1}`,
     phrase: card.phrase as string,
@@ -51,7 +52,7 @@ export async function POST(request: Request) {
   if (prompt.length > 500) return NextResponse.json({ error: "Keep your prompt to 500 characters or fewer." }, { status: 400 });
 
   const result = await generateAgentResponse({
-    systemPrompt: "Create a respectful, beginner-friendly sign-language study aid. Return a JSON object with a cards array of 2 to 5 sequential ASL gloss cards. Prefer one concise gloss token per card so each can be looked up independently. Each card needs phrase, gloss, isProperNounOrTechnical (boolean), handshape, location, movement, facialExpression, memoryTip, and animationPreset (wave, point, tap_chest, circular_motion, two_hand_meet, chin_forward, or fingerspell). Include isProperName and fingerspellWord for names that should be fingerspelled. Be transparent that signs vary by region and generated breakdowns should be checked with Deaf instructors.",
+    systemPrompt: "Create a respectful, beginner-friendly American Sign Language study aid. Return a JSON object with a cards array of 2 to 5 sequential ASL gloss cards. Prefer one concise word-level ASL gloss per card; multiword glosses will be played as separate word clips. Use natural ASL gloss rather than English word order, and omit English articles and copulas when ASL does not sign them separately. Each card needs phrase, gloss, isProperNounOrTechnical (boolean), handshape, location, movement, facialExpression, memoryTip, and animationPreset (wave, point, tap_chest, circular_motion, two_hand_meet, chin_forward, or fingerspell). Set isProperName and fingerspellWord only for actual names that should be fingerspelled; technical words without a matching video are automatically fingerspelled individually. Be transparent that signs vary by region and generated breakdowns should be checked with Deaf instructors.",
     userPrompt: `Create a custom lesson for ${typeof requestBody.userName === "string" ? requestBody.userName : "the learner"}.\nPhrase: ${prompt}`,
     jsonMode: true
   });
@@ -63,21 +64,30 @@ export async function POST(request: Request) {
       : [];
     if (generatedCards.length < 2) throw new Error("The generated lesson did not contain at least two valid sign cards.");
 
-    const cards = await Promise.all(generatedCards.map(async (card) => ({
-      ...card,
-      resolvedMedia: await resolveGlossMedia(card.gloss, {
-        fingerspellTarget: card.fingerspellWord ?? card.fingerspellTarget,
-        isProperName: card.isProperName
-      })
-    })));
-    const videoCards = cards.filter((card) => card.resolvedMedia?.type === "video");
-    const fingerspelledCards = cards.filter((card) => card.resolvedMedia?.type === "fingerspell");
+    const wordTokens = generatedCards.flatMap((card) => tokenizeGloss(card.gloss));
+    if (wordTokens.length > 40) throw new Error("The generated lesson contains too many gloss words.");
+    const cards = await Promise.all(generatedCards.map(async (card) => {
+      const glosses = tokenizeGloss(card.gloss);
+      const words = glosses.length ? glosses : [card.gloss];
+      const mediaRequests = words.map((gloss) => resolveGlossMedia(gloss, {
+        isProperName: !card.fingerspellWord && !card.fingerspellTarget && card.isProperName
+      }));
+      const name = card.fingerspellWord ?? card.fingerspellTarget;
+      if (name) {
+        mediaRequests.push(resolveGlossMedia(name, { fingerspellTarget: name, isProperName: true }));
+      }
+      const resolvedMediaSequence: ResolvedMedia[] = await Promise.all(mediaRequests);
+      return { ...card, resolvedMediaSequence };
+    }));
+    const mediaSequence = cards.flatMap((card) => card.resolvedMediaSequence ?? []);
+    const videoCards = mediaSequence.filter((media) => media.type === "video");
+    const fingerspelledCards = mediaSequence.filter((media) => media.type === "fingerspell");
     const telemetry = {
-      observation: `${cards.length} sequential gloss cards were generated and sent for live media discovery.`,
-      decision: "Search SignASL, Handspeak, and Wikimedia Commons; use Wikimedia hand guides when no video is available.",
-      action: `Resolved ${videoCards.length} real human video${videoCards.length === 1 ? "" : "s"}; fingerspelled ${fingerspelledCards.length} gloss${fingerspelledCards.length === 1 ? "" : "es"}.`,
+      observation: `${mediaSequence.length} word-level glosses were generated and sent for live media discovery.`,
+      decision: "Prefer StartASL instructor videos; use Wikimedia hand guides when a word has no StartASL clip.",
+      action: `Resolved ${videoCards.length} StartASL video${videoCards.length === 1 ? "" : "s"}; fingerspelled ${fingerspelledCards.length} gloss${fingerspelledCards.length === 1 ? "" : "es"}.`,
       videoCount: videoCards.length,
-      fingerspelledGlosses: fingerspelledCards.map((card) => card.gloss)
+      fingerspelledGlosses: fingerspelledCards.map((media) => media.gloss)
     };
 
     return NextResponse.json({ cards, provider: result.provider, latencyMs: result.latencyMs, telemetry });

@@ -7,7 +7,7 @@ type ResolveOptions = {
 
 type VideoCandidate = {
   url: string;
-  source: "SignASL Live" | "Handspeak" | "Wikimedia Commons";
+  source: "StartASL";
 };
 
 type WikimediaPage = {
@@ -15,14 +15,15 @@ type WikimediaPage = {
   imageinfo?: Array<{
     url?: string;
     thumburl?: string;
-    mime?: string;
   }>;
 };
 
 const mediaCache = new Map<string, ResolvedMedia>();
+const mediaCacheTimestamps = new Map<string, number>();
 const letterImageCache = new Map<string, Promise<string | null>>();
 const maximumCacheEntries = 512;
-const allowedMediaDomains = ["signasl.org", "signbsl.com", "handspeak.com", "wikimedia.org"];
+const fallbackCacheDurationMs = 30_000;
+const allowedMediaDomains = ["startasl.com", "signbsl.com"];
 const userAgent = "Mozilla/5.0 (compatible; SignMentor/1.0; +https://signmentor.ai)";
 
 function normalizeGloss(gloss: string): string {
@@ -37,7 +38,7 @@ function supportedVideoUrl(value: string, pageUrl: string): string | null {
   try {
     const url = new URL(value.trim().replace(/&amp;/gi, "&"), pageUrl);
     const isAllowedDomain = allowedMediaDomains.some((domain) => url.hostname === domain || url.hostname.endsWith(`.${domain}`));
-    const isVideo = /\.(mp4|webm)$/i.test(url.pathname);
+    const isVideo = /\.mp4$/i.test(url.pathname);
     if (url.protocol !== "https:" || url.username || url.password || !isAllowedDomain || !isVideo) return null;
     return url.toString();
   } catch {
@@ -45,80 +46,79 @@ function supportedVideoUrl(value: string, pageUrl: string): string | null {
   }
 }
 
-function extractVideoUrl(html: string, pageUrl: string): string | null {
+function isStartAslVideoUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    const isStartAslHost = url.hostname === "startasl.com" || url.hostname.endsWith(".startasl.com");
+    const isStartAslLibrary = (url.hostname === "signbsl.com" || url.hostname.endsWith(".signbsl.com"))
+      && /\/videos\/asl\/startasl\/mp4\/[^/]+\.mp4$/i.test(url.pathname);
+    return /\.mp4$/i.test(url.pathname) && (isStartAslHost || isStartAslLibrary);
+  } catch {
+    return false;
+  }
+}
+
+function extractVideoUrls(html: string, pageUrl: string): string[] {
+  const candidates = new Set<string>();
   const attributes = html.matchAll(/(?:src|contentURL|content)\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/gi);
   for (const match of attributes) {
     const value = match[1] ?? match[2] ?? match[3];
-    if (!value || !/\.(mp4|webm)(?:[?#]|$)/i.test(value)) continue;
+    if (!value || !/\.mp4(?:[?#]|$)/i.test(value)) continue;
     const url = supportedVideoUrl(value, pageUrl);
-    if (url) return url;
+    if (url) candidates.add(url);
   }
 
-  const directUrl = html.match(/(?:https?:)?\/\/[^"'<> \t\r\n]+\.?(?:mp4|webm)(?:[?#][^"'<> \t\r\n]*)?/i)?.[0];
-  return directUrl ? supportedVideoUrl(directUrl, pageUrl) : null;
+  const directUrls = html.matchAll(/(?:https?:)?\/\/[^"'<> \t\r\n]+\.mp4(?:[?#][^"'<> \t\r\n]*)?/gi);
+  for (const match of directUrls) {
+    const url = supportedVideoUrl(match[0], pageUrl);
+    if (url) candidates.add(url);
+  }
+  return [...candidates].filter(isStartAslVideoUrl);
 }
 
-async function fetchDictionaryVideo(pageUrl: string, source: VideoCandidate["source"]): Promise<VideoCandidate | null> {
+async function fetchStartAslVideo(pageUrl: string, referer: string): Promise<VideoCandidate | null> {
   try {
     const response = await fetch(pageUrl, {
       headers: {
         Accept: "text/html,application/xhtml+xml",
         "User-Agent": userAgent,
-        Referer: "https://www.signasl.org/"
+        Referer: referer
       },
       signal: AbortSignal.timeout(4000),
       cache: "no-store"
     });
     if (!response.ok) return null;
     const html = await response.text();
-    const url = extractVideoUrl(html, response.url || pageUrl);
-    return url ? { url, source } : null;
+    const url = extractVideoUrls(html, response.url || pageUrl)[0];
+    return url ? { url, source: "StartASL" } : null;
   } catch {
     return null;
   }
-}
-
-async function searchWikimediaVideo(slug: string): Promise<VideoCandidate | null> {
-  const apiUrl = new URL("https://commons.wikimedia.org/w/api.php");
-  apiUrl.search = new URLSearchParams({
-    action: "query",
-    generator: "search",
-    gsrsearch: `ASL ${slug} filetype:video`,
-    gsrnamespace: "6",
-    gsrlimit: "10",
-    prop: "imageinfo",
-    iiprop: "url|mime",
-    format: "json"
-  }).toString();
-
-  try {
-    const response = await fetch(apiUrl, {
-      headers: { Accept: "application/json", "User-Agent": userAgent },
-      signal: AbortSignal.timeout(5000),
-      cache: "no-store"
-    });
-    if (!response.ok) return null;
-    const data = await response.json() as { query?: { pages?: Record<string, WikimediaPage> } };
-    for (const page of Object.values(data.query?.pages ?? {})) {
-      const info = page.imageinfo?.[0];
-      const url = info?.url ? supportedVideoUrl(info.url, "https://commons.wikimedia.org/") : null;
-      if (url && (info?.mime?.startsWith("video/") || /\.(mp4|webm)$/i.test(new URL(url).pathname))) {
-        return { url, source: "Wikimedia Commons" };
-      }
-    }
-  } catch {
-    return null;
-  }
-  return null;
 }
 
 function cacheResult(key: string, result: ResolvedMedia): ResolvedMedia {
   if (mediaCache.size >= maximumCacheEntries) {
     const oldestKey = mediaCache.keys().next().value;
-    if (oldestKey) mediaCache.delete(oldestKey);
+    if (oldestKey) {
+      mediaCache.delete(oldestKey);
+      mediaCacheTimestamps.delete(oldestKey);
+    }
   }
   mediaCache.set(key, result);
+  mediaCacheTimestamps.set(key, Date.now());
   return result;
+}
+
+function getCachedResult(key: string): ResolvedMedia | null {
+  const cached = mediaCache.get(key);
+  if (!cached) return null;
+  const cachedAt = mediaCacheTimestamps.get(key) ?? 0;
+  if (cached.type === "fingerspell" && Date.now() - cachedAt >= fallbackCacheDurationMs) {
+    mediaCache.delete(key);
+    mediaCacheTimestamps.delete(key);
+    return null;
+  }
+  return cached;
 }
 
 function proxyStreamUrl(url: string): string {
@@ -214,16 +214,17 @@ export async function resolveGlossMedia(glossInput: string, options: ResolveOpti
   const slug = slugifyGloss(gloss);
   const fingerspellTarget = options.fingerspellTarget?.trim() || (options.isProperName ? gloss : "");
   const cacheKey = `${slug}:${fingerspellTarget.toLocaleUpperCase("en-US")}`;
-  const cached = mediaCache.get(cacheKey);
+  const cached = getCachedResult(cacheKey);
   if (cached) return cached;
 
   if (fingerspellTarget) return cacheResult(cacheKey, await fingerspellResult(gloss, fingerspellTarget));
   if (!slug) return cacheResult(cacheKey, await fingerspellResult(gloss));
 
-  const signAsl = await fetchDictionaryVideo(`https://www.signasl.org/sign/${slug}`, "SignASL Live");
-  const handspeakUrl = new URL("https://www.handspeak.com/word/search/index.php");
-  handspeakUrl.searchParams.set("id", slug);
-  const video = signAsl ?? await fetchDictionaryVideo(handspeakUrl.toString(), "Handspeak") ?? await searchWikimediaVideo(slug);
+  const startAslPage = await fetchStartAslVideo(`https://www.startasl.com/${slug}-in-asl/`, "https://www.startasl.com/");
+  const signAslFallback = startAslPage
+    ? null
+    : await fetchStartAslVideo(`https://www.signasl.org/sign/${slug}`, "https://www.signasl.org/");
+  const video = startAslPage ?? signAslFallback;
   if (video) {
     return cacheResult(cacheKey, {
       gloss,

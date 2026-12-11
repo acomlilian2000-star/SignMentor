@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const allowedDomains = ["signasl.org", "signbsl.com", "handspeak.com", "wikimedia.org"];
+const allowedDomains = ["startasl.com", "signasl.org", "signbsl.com", "wikimedia.org"];
 const userAgent = "Mozilla/5.0 (compatible; SignMentor/1.0; +https://signmentor.ai)";
 
 function isAllowedVideoUrl(value: string): URL | null {
